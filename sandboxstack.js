@@ -174,6 +174,10 @@ class ImplicitPtrRefLocation extends SimpleLocation {
         this.width = GR_WIDTH;
     }
 
+    default_mapping_mode() {
+        return "iptr";
+    }
+
     display() {
         return { kind: "LOC (IMPLICIT PTR)", storage: this.ref, offset: this.display_offset() };
     }
@@ -191,6 +195,10 @@ class ImplicitPtrLocation extends SimpleLocation {
         super(0, 0);
         this.refloc = refloc;
         this.width = GR_WIDTH;
+    }
+
+    default_mapping_mode() {
+        return "iptr";
     }
 
     display() {
@@ -235,7 +243,7 @@ class CompositeLocation extends SimpleLocation {
         if (base) {
             this.byte_offset = base.byte_offset;
             this.bit_offset = base.bit_offset;
-            this.width = loc.width;
+            this.width = base.width;
             let newbase = base.clone().clear_offset();
             this.pieces.push({ start: 0, width: 0x10000, loc: newbase });
         }
@@ -326,7 +334,7 @@ class CompositeLocation extends SimpleLocation {
         let dpieces = [];
         for (let i = 0; i < this.pieces.length; i++) {
             let p = this.pieces[i];
-            dpieces.push({ start: p.start, width: p.width, loc: p.loc.display() });
+            dpieces.push({ start: p.start, width: p.width, loc: p.loc });
         }
         return { kind: "LOC (COMPOSITE)", offset: this.display_offset(), mappings: dpieces };
     }
@@ -381,7 +389,7 @@ class MappedLocation extends SimpleLocation {
             let m = this.mappings[i];
             dmappings.push(m.display());
         }
-        return { kind: "LOC (MAPPING)", offset: this.display_offset(), mappings: dmappings };
+        return { kind: "MAPPING", offset: this.display_offset(), mappings: dmappings };
     }
 
     clone() {
@@ -405,7 +413,7 @@ class Mapping {
     }
 
     display() {
-        return { start: this.start, width: this.width, mode: this.mode, loc: this.loc.display() };
+        return { start: this.start, width: this.width, mode: this.mode, loc: this.loc };
     }
 }
 
@@ -498,15 +506,18 @@ class StackView {
                     mstart = "-\u221e";
                 else
                     mstart = display_bytes_and_bits(m.start);
-                if (m.start + m.width >= m.loc.width)
+                if (m.start + m.width >= MAX_ADDR * 8)
                     mend = "\u221e";
                 else
                     mend = display_bytes_and_bits(m.start + m.width);
-                let t = document.createTextNode(`(${mstart}:${mend}) \u21a6 [${m.mode}] `);
+                let mtxt = `(${mstart}:${mend}) \u21a6 `;
+                if ("mode" in m)
+                    mtxt += `[${m.mode}] `;
+                let t = document.createTextNode(mtxt);
                 lidiv.appendChild(t);
                 let subdiv = document.createElement("div");
                 subdiv.classList.add("subloc");
-                this.render_loc(subdiv, m.loc);
+                this.render_loc(subdiv, m.loc.display());
                 lidiv.appendChild(subdiv);
                 uldiv.appendChild(lidiv);
             });
