@@ -245,7 +245,7 @@ class CompositeLocation extends SimpleLocation {
             this.bit_offset = base.bit_offset;
             this.width = base.width;
             let newbase = base.clone().clear_offset();
-            this.pieces.push({ start: 0, width: 0x10000, loc: newbase });
+            this.pieces.push({ start: 0, width: base.width, loc: newbase });
         }
     }
 
@@ -358,7 +358,7 @@ class MappedLocation extends SimpleLocation {
         this.mappings = [];
         if (base) {
             let mode = base.default_mapping_mode();
-            let m = new Mapping(0, base.width, mode, base)
+            let m = new Mapping(null, base.width, mode, base)
             this.mappings.push(m);
             this.width = base.width;
         }
@@ -502,15 +502,17 @@ class StackView {
             loc.mappings.forEach((m) => {
                 let lidiv = document.createElement("li");
                 let mstart, mend;
-                if (m.start < 0)
-                    mstart = "-\u221e";
-                else
-                    mstart = display_bytes_and_bits(m.start);
-                if (m.start + m.width >= MAX_ADDR * 8)
-                    mend = "\u221e";
-                else
-                    mend = display_bytes_and_bits(m.start + m.width);
-                let mtxt = `(${mstart}:${mend}) \u21a6 `;
+                let mtxt = "(";
+                if (m.start !== null) {
+                    mtxt += display_bytes_and_bits(m.start) + ":";
+                    if (m.start + m.width >= MAX_ADDR * 8)
+                        mtxt += "\u221e";
+                    else
+                        mtxt += display_bytes_and_bits(m.start + m.width);
+                } else {
+                    mtxt += "\u221e";
+                }
+                mtxt += ") ";
                 if ("mode" in m)
                     mtxt += `[${m.mode}] `;
                 let t = document.createTextNode(mtxt);

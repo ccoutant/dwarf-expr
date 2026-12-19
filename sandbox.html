@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>DWARF Expression Evaluator</title>
     <script src="sandbox.js" type="text/javascript"></script>
     <script src="sandboxexpr.js" type="text/javascript"></script>
@@ -25,6 +25,17 @@
 </head>
 <body>
     <h1>DWARF Expression Evaluator</h1>
+    <div class="consolecontainer">
+        <p>
+            <input type="checkbox" name="evalmode" id="livebutton" checked />
+            <label for="livebutton" title="Live evaluation">Live</label>
+            <button id="backbutton" title="Step backward">&#x25c0;</button>
+            <button id="fwdbutton" title="Step forward">&#x25b6;</button>
+            <button id="clearbutton">Clear</button>
+        </p>
+        <p id="error"></p>
+        <p id="note"></p>
+    </div>
     <div class="exprstackviewport">
         <div class="exprstackcontainer">
             <div id="expr">
@@ -39,7 +50,7 @@
                 </div>
                 <div id="exprbox" class="box">
                     <div class="placeholder">
-                        <input id="inputbox" type="text" placeholder="Enter an operation" autofocus />
+                        <input id="inputbox" type="text" placeholder="Enter an operation" autocapitalize="off" autofocus />
                     </div>
                 </div>
             </div>
@@ -58,17 +69,6 @@
             </div>
         </div> <!-- exprstackcontainer -->
     </div> <!-- exprstackviewport -->
-    <div class="consolecontainer">
-        <p>
-            <input type="checkbox" name="evalmode" id="livebutton" checked />
-            <label for="livebutton" title="Live evaluation">Live</label>
-            <button id="backbutton" title="Step backward">&#x25c0;</button>
-            <button id="fwdbutton" title="Step forward">&#x25b6;</button>
-            <button id="clearbutton">Clear</button>
-        </p>
-        <p id="error"></p>
-        <p id="note"></p>
-    </div>
 
 </body>
 </html>

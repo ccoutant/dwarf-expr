@@ -34,7 +34,7 @@ h2 {
 }
 .exprstackviewport {
     width: min(calc(100vw - 20px), 60em);
-    height: 75vh;
+    height: calc(90dvh - 6em);
     margin: 10px auto;
     overflow: scroll;
 }
@@ -136,6 +136,7 @@ h2 {
 }
 .consolecontainer {
     width: min(calc(100vw - 20px), 60em);
+    height: 4em;
     margin: 10px auto;
     text-align: center;
 }
