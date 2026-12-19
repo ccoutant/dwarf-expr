@@ -14,27 +14,28 @@
     --op-placeholder-outline: 1px solid #c0c0c0;
 }
 * {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 body {
-  font-family: "Open Sans", sans-serif;
-  font-size: 16px;
-  margin: 0 auto;
-  padding: 10px;
+    font-family: "Open Sans", sans-serif;
+    font-size: 16px;
+    margin: 0 auto;
+    padding: 10px;
 }
 h1 {
-  font-size: 150%;
-  text-align: center;
-  margin: 0 auto;
+    font-size: 150%;
+    text-align: center;
+    margin: 0 auto;
 }
 h2 {
-  font-size: 120%;
-  text-align: left;
-  margin: 0 8px 0.5em;
+    font-size: 120%;
+    text-align: left;
+    margin: 0 8px 0.5em;
 }
 .exprstackviewport {
     width: min(calc(100vw - 20px), 60em);
-    height: calc(90dvh - 6em);
+    height: calc(90vh - 6em);
+    height: calc(90svh - 6em);
     margin: 10px auto;
     overflow: scroll;
 }
@@ -147,11 +148,11 @@ h2 {
 input[type="radio"],
 input[type="checkbox"] {
     appearance: none;
+    padding: 0;
+    margin: 0;
 }
 input[type="radio"] + label,
 input[type="checkbox"] + label {
-    display: inline-block;
-    /* width: 5em; */
     font-size: 75%;
     font-family: system-ui, sans-serif;
     text-align: center;
@@ -159,7 +160,6 @@ input[type="checkbox"] + label {
     margin: 0;
     border-radius: 20px;
     border: 1px solid #a8a8a8;
-    box-shadow: 1px 1px #d0d0d0;
 }
 .consolecontainer input[type="checkbox"] + label {
     margin: 0 5px;
