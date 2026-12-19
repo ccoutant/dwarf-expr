@@ -185,3 +185,9 @@ input[type="checkbox"]:checked + label {
     margin: 10px;
     padding: 0 4px;
 }
+#note {
+    color: gray;
+    margin: 10px;
+    padding: 0 4px;
+    font-style: italic;
+}

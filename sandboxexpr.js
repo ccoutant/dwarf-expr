@@ -496,11 +496,22 @@ class BinaryOperation extends Operation {
                         throw `${this.opcode}: stack operands must be integers`;
                     break;
                 case "le":
+                    r.value = (b.value <= a.value) ? 1 : 0;
+                    break;
                 case "ge":
+                    r.value = (b.value >= a.value) ? 1 : 0;
+                    break;
                 case "eq":
+                    r.value = (b.value == a.value) ? 1 : 0;
+                    break;
                 case "lt":
+                    r.value = (b.value < a.value) ? 1 : 0;
+                    break;
                 case "gt":
+                    r.value = (b.value > a.value) ? 1 : 0;
+                    break;
                 case "ne":
+                    r.value = (b.value != a.value) ? 1 : 0;
                     break;
                 case "offset":
                 case "bit_offset":
@@ -602,7 +613,7 @@ class CompositeOperation extends Operation {
         let nbits;
         switch (this.opcode) {
             case "composite":
-                stack.push(new CompositeLocation());
+                stack.push(new_composite_location());
                 break;
             case "piece":
             case "bit_piece":
@@ -623,7 +634,7 @@ class CompositeOperation extends Operation {
     eval_piece(stack, nbits) {
         if (stack.is_empty()) {
             // DWARF 5 compatibility rule #2.
-            return new CompositeLocation().append(nbits, new UndefinedLocation());
+            return new_composite_location().append(nbits, new UndefinedLocation());
         }
         let a = stack.pop();
         if (!a.is_location())
@@ -634,7 +645,7 @@ class CompositeOperation extends Operation {
                 return a.clone().append(nbits, new UndefinedLocation());
             } else {
                 // DWARF 5 compatibility rule #1.
-                return new CompositeLocation().append(nbits, a);
+                return new_composite_location().append(nbits, a);
             }
         }
         let b = stack.pop();
@@ -660,7 +671,7 @@ class CompositeOperation extends Operation {
         if (base.is_composite()) {
             newloc = base.clone();
         } else {
-            newloc = new CompositeLocation(base);
+            newloc = new_composite_location(base);
         }
         return newloc.overlay(ostart.value * bit_scale, owidth.value * bit_scale, loc);
     }
@@ -757,6 +768,12 @@ class MetaOperation extends Operation {
                         // DWARF 5 compatibility
                         stack.pop();
                         stack.push(new MemoryLocation(0, a.value));
+                    }
+                    if (context.composite_model == "m") {
+                        if (!a.is_composite()) {
+                            stack.pop();
+                            stack.push(new_composite_location(a));
+                        }
                     }
                 } else {
                     if (!a.is_value())
@@ -857,19 +874,22 @@ class Expr {
             // controller.edit_prev_op();
             throw err;
         }
-        this.trace.push(trace_step);
         if (!lab) {
             this.pc += 1;
         } else {
             let newpc = this.find_label(lab);
             if (newpc) {
-                if (newpc <= this.pc)
+                if (newpc <= this.pc) {
                     controller.pause();
+                    controller.show_note("Evaluation paused at backward branch");
+                }
                 this.pc = newpc;
             } else {
-                controller.pause();
+                trace_step.undo();
+                throw `${op.opcode}: unresolved branch to ${lab}`;
             }
         }
+        this.trace.push(trace_step);
         if (this.view)
             this.view.setpc(this.pc);
         return true;

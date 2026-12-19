@@ -107,12 +107,13 @@ class MemoryLocation extends SimpleLocation {
     constructor(aspace, addr) {
         super(addr, 0);
         this.aspace = aspace;
+        this.width = MAX_ADDR * 8;
     }
 
     display() {
         let storage = this.aspace ? `(AS ${this.aspace})` : "";
-        let addr = `0x${this.byte_offset.toString(16)}.${this.bit_offset}`;
-        return { kind: "LOC (MEM)", storage: storage, addr: addr };
+        // let addr = `0x${this.byte_offset.toString(16)}.${this.bit_offset}`;
+        return { kind: "LOC (MEM)", storage: storage, addr: this.display_offset() };
     }
 
     clone() {
@@ -126,7 +127,7 @@ class RegisterLocation extends SimpleLocation {
     constructor(reg) {
         super(0, 0);
         this.reg = reg;
-        this.width = 32;
+        this.width = context.register_width(reg);
     }
 
     default_mapping_mode() {
@@ -170,6 +171,7 @@ class ImplicitPtrRefLocation extends SimpleLocation {
     constructor(ref) {
         super(0, 0);
         this.ref = ref;
+        this.width = GR_WIDTH;
     }
 
     display() {
@@ -188,6 +190,7 @@ class ImplicitPtrLocation extends SimpleLocation {
     constructor(refloc) {
         super(0, 0);
         this.refloc = refloc;
+        this.width = GR_WIDTH;
     }
 
     display() {
@@ -205,6 +208,7 @@ class ImplicitPtrLocation extends SimpleLocation {
 class UndefinedLocation extends SimpleLocation {
     constructor() {
         super(0, 0);
+        this.width = 0;
     }
 
     display() {
@@ -216,6 +220,13 @@ class UndefinedLocation extends SimpleLocation {
     }
 }
 
+function new_composite_location(base) {
+    if (context.composite_model == "c")
+        return new CompositeLocation(base);
+    else
+        return new MappedLocation(base);
+}
+
 class CompositeLocation extends SimpleLocation {
     constructor(base) {
         super(0, 0);
@@ -224,7 +235,7 @@ class CompositeLocation extends SimpleLocation {
         if (base) {
             this.byte_offset = base.byte_offset;
             this.bit_offset = base.bit_offset;
-            this.width = 0x10000;
+            this.width = loc.width;
             let newbase = base.clone().clear_offset();
             this.pieces.push({ start: 0, width: 0x10000, loc: newbase });
         }
@@ -333,10 +344,16 @@ class CompositeLocation extends SimpleLocation {
 }
 
 class MappedLocation extends SimpleLocation {
-    constructor() {
+    constructor(base) {
         super(0, 0);
         this.width = 0;
         this.mappings = [];
+        if (base) {
+            let mode = base.default_mapping_mode();
+            let m = new Mapping(0, base.width, mode, base)
+            this.mappings.push(m);
+            this.width = base.width;
+        }
     }
 
     is_composite() {
@@ -344,16 +361,18 @@ class MappedLocation extends SimpleLocation {
     }
 
     append(nbits, loc) {
-        let mode = loc.default_mapping_mode();
-        if (nbits > 0) {
-            let m = new Mapping(this.width, nbits, mode, loc);
-            this.mappings.push(m);
-            this.width += nbits;
-        }
-        return this;
+        return this.overlay(this.width, nbits, loc);
     }
 
-    overlay(ostart, owidth, loc) {
+    overlay(ovstart, nbits, loc) {
+        let mode = loc.default_mapping_mode();
+        if (nbits > 0) {
+            let m = new Mapping(ovstart, nbits, mode, loc);
+            this.mappings.push(m);
+            if (ovstart + nbits > this.width)
+                this.width = ovstart + nbits;
+        }
+        return this;
     }
 
     display() {
@@ -474,11 +493,16 @@ class StackView {
             let uldiv = document.createElement("ul");
             loc.mappings.forEach((m) => {
                 let lidiv = document.createElement("li");
-                let mstart = display_bytes_and_bits(m.start);
-                let mwidth = m.width;
-                if (m.start + m.width >= 0x10000)
-                    mwidth = "\u221e"
-                let t = document.createTextNode(`(${mstart}:${mwidth}) \u21a6 `);
+                let mstart, mend;
+                if (m.start < 0)
+                    mstart = "-\u221e";
+                else
+                    mstart = display_bytes_and_bits(m.start);
+                if (m.start + m.width >= m.loc.width)
+                    mend = "\u221e";
+                else
+                    mend = display_bytes_and_bits(m.start + m.width);
+                let t = document.createTextNode(`(${mstart}:${mend}) \u21a6 [${m.mode}] `);
                 lidiv.appendChild(t);
                 let subdiv = document.createElement("div");
                 subdiv.classList.add("subloc");

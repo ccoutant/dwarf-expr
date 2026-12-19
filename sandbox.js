@@ -25,6 +25,7 @@ class Controller {
         this.eview = eview;
         this.sview = sview;
         this.error_p = document.getElementById("error");
+        this.note_p = document.getElementById("note");
         this.live_button = document.getElementById("livebutton");
 
         context = new Context();
@@ -87,7 +88,6 @@ class Controller {
         cmodel_button.addEventListener("click", () => {
             if (cmodel_button.checked)
                 context.set_composite_model("c");
-            //inputbox.focus();
         });
         mmodel_button.addEventListener("click", () => {
             if (mmodel_button.checked)
@@ -99,6 +99,7 @@ class Controller {
             controller.live_evaluation = this.live_button.checked;
             if (this.live_evaluation)
                 controller.run();
+            inputbox.focus();
         });
 
         // Set up the Step Backward button.
@@ -158,6 +159,7 @@ class Controller {
         catch (err) {
             this.show_error(err);
             console.log(err);
+            return;
         }
 
         // After the entire input has been parsed successfully,
@@ -178,12 +180,14 @@ class Controller {
 
     // Step backward one operation.
     step_backward() {
+        this.clear_error();
         this.pause();
         this.expr.step_backward(this.stack);
     }
 
     // Step forward one operation.
     step_forward() {
+        this.clear_error();
         let r = false;
         try {
             r = this.expr.step_forward(this.stack);
@@ -201,15 +205,17 @@ class Controller {
     }
 
     // Run evaluation live.
-    run() {
+    async run() {
         while (this.live_evaluation) {
             if (!this.step_forward())
                 break;
+            await delay(200);
         }
     }
 
     // Edit the previous operation.
     edit_prev_op() {
+        this.clear_error();
         let prev = this.expr.edit_prev_op(this.stack);
         this.inputbox.value = prev;
         if (this.expr.at_end()) {
@@ -218,19 +224,29 @@ class Controller {
         }
     }
 
-    // Display any errors during parsing.
+    // Display any errors during parsing and evaluation.
     show_error(err) {
         this.error_p.innerHTML = err;
     }
 
-    // Clear the error message.
+    // Display notes.
+    show_note(note) {
+        this.note_p.innerHTML = note;
+    }
+
+    // Clear the error message and note.
     clear_error() {
         this.error_p.innerHTML = "";
+        this.note_p.innerHTML = "";
     }
 }
 
 // Class Context manages the context for expression evaluation.
 // Includes memory, registers, current object.
+
+const GR_WIDTH = 32
+const VR_WIDTH = GR_WIDTH * 8;
+const MAX_ADDR = 0x8000000;
 
 class Context {
     constructor() {
@@ -245,4 +261,20 @@ class Context {
     set_composite_model(model) {
         this.composite_model = model;
     }
+
+    register_width(reg) {
+        if (reg.startsWith("v"))
+            return VR_WIDTH;
+        return GR_WIDTH;
+    }
+
+}
+
+// Delay for t microseconds.
+async function delay(t) {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve();
+    }, t);
+  });
 }
