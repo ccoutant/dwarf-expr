@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DWARF Expression Evaluator</title>
+    <script src="sandbox.js" type="text/javascript"></script>
+    <script src="sandboxexpr.js" type="text/javascript"></script>
+    <script src="sandboxstack.js" type="text/javascript"></script>
+    <link rel="stylesheet" href="sandbox.css" type="text/css" />
+    <script type="text/javascript">
+        var controller;
+        function init_sandbox() {
+            let ediv = document.getElementById("exprbox");
+            let sdiv = document.getElementById("stackbox");
+            let inputbox = document.getElementById("inputbox");
+            let eview = new ExprView(ediv);
+            let sview = new StackView(sdiv);
+            controller = new Controller(inputbox, eview, sview);
+        }
+        window.onload = function() {
+            init_sandbox();
+        }
+    </script>
+</head>
+<body>
+    <h1>DWARF Expression Evaluator</h1>
+    <div class="exprstackviewport">
+        <div class="exprstackcontainer">
+            <div id="expr">
+                <div class="boxheader">
+                    <h2>Expression</h2>
+                    <div class="options">
+                        <input id="locexpr" type="radio" name="exprclass" checked />
+                        <label for="locexpr">location</label>
+                        <input id="valexpr" type="radio" name="exprclass" />
+                        <label for="valexpr">value</label>
+                    </div>
+                </div>
+                <div id="exprbox" class="box">
+                    <div class="placeholder">
+                        <input id="inputbox" type="text" placeholder="Enter an operation" autofocus />
+                    </div>
+                </div>
+            </div>
+            <div id="stack">
+                <div class="boxheader">
+                    <h2>Stack</h2>
+                    <div class="options">
+                        <input id="cmodel" type="radio" name="cmodel" checked />
+                        <label for="cmodel">Composites model</label>
+                        <input id="mmodel" type="radio" name="cmodel" />
+                        <label for="mmodel">Mappings model</label>
+                    </div>
+                </div>
+                <div id="stackbox" class="box">
+                </div>
+            </div>
+        </div> <!-- exprstackcontainer -->
+    </div> <!-- exprstackviewport -->
+    <div class="consolecontainer">
+        <p>
+            <input type="checkbox" name="evalmode" id="livebutton" checked />
+            <label for="livebutton" title="Live evaluation">Live</label>
+            <button id="backbutton" title="Step backward">&#x25c0;</button>
+            <button id="fwdbutton" title="Step forward">&#x25b6;</button>
+            <button id="clearbutton">Clear</button>
+        </p>
+        <p id="error"></p>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,248 @@
+/*
+Copyright © 2026 Cary Coutant
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+var context;
+
+// Class Controller handles the input box and top-level logic.
+
+class Controller {
+    constructor(inputbox, eview, sview) {
+        this.inputbox = inputbox;
+        this.eview = eview;
+        this.sview = sview;
+        this.error_p = document.getElementById("error");
+        this.live_button = document.getElementById("livebutton");
+
+        context = new Context();
+        this.expr = new Expr(eview);
+        this.stack = new Stack(sview);
+        this.control_key_pressed = false;
+        this.live_evaluation = true;
+        
+        this.init();
+    }
+
+    init() {
+        let controller = this;
+        let inputbox = this.inputbox;
+
+        // Handle keyboard input, and parse the input when
+        // the Enter key is pressed.
+        inputbox.addEventListener("keydown", (e) => {
+            // console.log(e.key);
+            if (e.key == "Enter") {
+                e.preventDefault();
+                controller.parse(inputbox.value);
+            } else if (e.key == "Control") {
+                controller.control_key_pressed = true;
+            } else if (e.key == "ArrowUp") {
+                e.preventDefault();
+                controller.step_backward();
+            } else if (e.key == "ArrowDown") {
+                e.preventDefault();
+                controller.step_forward();
+            } else if (controller.control_key_pressed) {
+                e.preventDefault();
+            } else if (e.key == "Backspace" && inputbox.value == "") {
+                e.preventDefault();
+                controller.edit_prev_op();
+            }
+        });
+        inputbox.addEventListener("keyup", (e) => {
+            // console.log(e.key);
+            if (e.key == "Control") {
+                controller.control_key_pressed = false;
+            }
+        });
+
+        // Set up the expression class radio buttons.
+        let locexpr_button = document.getElementById("locexpr");
+        let valexpr_button = document.getElementById("valexpr");
+        locexpr_button.addEventListener("click", () => {
+            if (locexpr_button.checked)
+                context.set_expr_class("loc");
+        });
+        valexpr_button.addEventListener("click", () => {
+            if (valexpr_button.checked)
+                context.set_expr_class("val");
+        });
+
+        // Set up the composite model radio buttons.
+        let cmodel_button = document.getElementById("cmodel");
+        let mmodel_button = document.getElementById("mmodel");
+        cmodel_button.addEventListener("click", () => {
+            if (cmodel_button.checked)
+                context.set_composite_model("c");
+            //inputbox.focus();
+        });
+        mmodel_button.addEventListener("click", () => {
+            if (mmodel_button.checked)
+                context.set_composite_model("m");
+        });
+
+        // Set up the Live Evaluation button.
+        this.live_button.addEventListener("change", () => {
+            controller.live_evaluation = this.live_button.checked;
+            if (this.live_evaluation)
+                controller.run();
+        });
+
+        // Set up the Step Backward button.
+        let back_button = document.getElementById("backbutton");
+        back_button.addEventListener("click", () => {
+            controller.step_backward();
+            inputbox.focus();
+        });
+
+        // Set up the Step Forward button.
+        let fwd_button = document.getElementById("fwdbutton");
+        fwd_button.addEventListener("click", () => {
+            controller.step_forward();
+            inputbox.focus();
+        });
+
+        // Set up the Clear button.
+        let clear_button = document.getElementById("clearbutton");
+        let expr = this.expr;
+        let stack = this.stack;
+        clear_button.addEventListener("click", () => {
+            this.clear();
+        });
+
+        // Capture clicks anywhere in the evaluation area.
+        let container = document.getElementsByClassName("exprstackcontainer").item(0);
+        container.addEventListener("click", () => {
+            inputbox.focus();
+        });
+    }
+
+    clear() {
+        this.expr.clear();
+        this.stack.clear();
+        this.clear_error();
+        this.inputbox.value = "";
+        this.inputbox.focus();
+    }
+
+    // Parse the input box when enter is pressed.
+    parse(cmd) {
+        this.clear_error();
+        let parsed_ops = [];
+
+        try {
+            // Allow ";" to separate multiple operations.
+            let ops = cmd.split(";");
+            while (ops.length > 0) {
+                let op = ops.shift().trim();
+                if (!op)
+                    continue;
+                let parsed_op = parse_dwarf_opcode(op);
+                parsed_ops.push(parsed_op);
+            }
+            this.inputbox.value = "";
+        }
+        catch (err) {
+            this.show_error(err);
+            console.log(err);
+        }
+
+        // After the entire input has been parsed successfully,
+        // add the operations to the expression. If live
+        // evaluation is turned on, evaluate them.
+        parsed_ops.forEach((op) => {
+            this.expr.append(op);
+        });
+        if (this.live_evaluation)
+            this.run();
+    }
+
+    // Pause live evaluation.
+    pause() {
+        this.live_evaluation = false;
+        this.live_button.checked = false;
+    }
+
+    // Step backward one operation.
+    step_backward() {
+        this.pause();
+        this.expr.step_backward(this.stack);
+    }
+
+    // Step forward one operation.
+    step_forward() {
+        let r = false;
+        try {
+            r = this.expr.step_forward(this.stack);
+        }
+        catch (err) {
+            this.show_error(err);
+            console.log(err);
+            this.pause();
+        }
+        if (this.expr.at_end()) {
+            this.live_evaluation = true;
+            this.live_button.checked = true;
+        }
+        return r;
+    }
+
+    // Run evaluation live.
+    run() {
+        while (this.live_evaluation) {
+            if (!this.step_forward())
+                break;
+        }
+    }
+
+    // Edit the previous operation.
+    edit_prev_op() {
+        let prev = this.expr.edit_prev_op(this.stack);
+        this.inputbox.value = prev;
+        if (this.expr.at_end()) {
+            this.live_evaluation = true;
+            this.live_button.checked = true;
+        }
+    }
+
+    // Display any errors during parsing.
+    show_error(err) {
+        this.error_p.innerHTML = err;
+    }
+
+    // Clear the error message.
+    clear_error() {
+        this.error_p.innerHTML = "";
+    }
+}
+
+// Class Context manages the context for expression evaluation.
+// Includes memory, registers, current object.
+
+class Context {
+    constructor() {
+        this.expr_class = "loc";
+        this.composite_model = "c";
+    }
+
+    set_expr_class(expr_class) {
+        this.expr_class = expr_class;
+    }
+
+    set_composite_model(model) {
+        this.composite_model = model;
+    }
+}
