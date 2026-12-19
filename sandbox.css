@@ -118,7 +118,7 @@ h2 {
     border-color: transparent;
 }
 .box .atpc::before {
-    content: "\25b6";
+    content: "\25b6\fe0e";
     width: 1em;
     position: absolute;
     left: -1.5em;
