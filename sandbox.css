@@ -90,8 +90,7 @@ h2 {
 .box div {
     width: 100%;
     font-size: 90%;
-    line-height: 1.5;
-    min-height: 2em;
+    line-height: 1.25;
     margin: 3px 0;
     padding: 2px 8px;
     background-color: var(--op-bg-color);
@@ -132,6 +131,7 @@ h2 {
 }
 .box div.subloc {
     display: inline-block;
+    vertical-align: middle;
     width: auto;
 }
 .consolecontainer {
