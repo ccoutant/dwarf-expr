@@ -19,6 +19,7 @@
 body {
     font-family: "Open Sans", sans-serif;
     font-size: 16px;
+    width: min(calc(100vw - 20px), 60em);
     margin: 0 auto;
     padding: 10px;
 }
@@ -33,7 +34,7 @@ h2 {
     margin: 0 8px 0.5em;
 }
 .exprstackviewport {
-    width: min(calc(100vw - 20px), 60em);
+    width: 100%;
     height: calc(85vh - 6em);
     height: calc(85svh - 6em);
     margin: 10px auto;
@@ -147,13 +148,13 @@ h2 {
     width: auto;
 }
 .consolecontainer {
-    width: min(calc(100vw - 20px), 60em);
+    width: 100%;
     height: 4em;
     margin: 10px auto;
     text-align: center;
 }
 .footer {
-    width: min(calc(100vw - 20px), 60em);
+    width: 100%;
     margin: 0 auto;
 }
 .footer p {
