@@ -294,10 +294,12 @@ class Controller {
     edit_prev_op() {
         this.clear_error();
         let prev = this.expr.edit_prev_op(this.stack);
-        this.inputbox.value = prev;
-        if (this.expr.at_end()) {
-            this.live_evaluation = true;
-            this.run_button.classList.add("on");
+        if (prev !== null) {
+            this.inputbox.value = prev.canonical_op;
+            if (this.expr.at_end()) {
+                this.live_evaluation = true;
+                this.run_button.classList.add("on");
+            }
         }
     }
 

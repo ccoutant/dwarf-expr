@@ -899,7 +899,7 @@ class Expr {
             if (newpc) {
                 if (newpc <= this.pc) {
                     controller.pause();
-                    controller.show_note("Evaluation paused at backward branch");
+                    controller.show_note("Evaluation paused after backward branch");
                 }
                 this.pc = newpc;
             } else {
@@ -924,13 +924,18 @@ class Expr {
 
     // Edit the previous operation.
     edit_prev_op(stack) {
-        if (!this.view)
-            return;
+        // We can't back up into a branch that has already been taken.
+        let prevop = this.expression.length - 1;
+        for (let i = 0; i < this.trace.length - 1; i++) {
+            if (this.trace[i].lastpc == prevop) {
+                controller.show_note("Can't edit past a taken branch. Rewind to edit.");
+                return null;
+            }
+        }
         if (this.pc >= this.expression.length)
             this.step_backward(stack);
-        let prev = this.expression.pop();
         this.view.remove_last_op();
-        return prev.canonical_op;
+        return this.expression.pop();
     }
 
     // Return a URL hash component to reconstruct this expression.
@@ -945,6 +950,7 @@ class Expr {
     // Rewind evaluation to the start.
     rewind(stack) {
         this.pc = 0;
+        this.trace = [];
         if (this.view)
             this.view.setpc(0);
         stack.clear();
