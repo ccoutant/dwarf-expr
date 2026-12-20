@@ -172,6 +172,7 @@ class Controller {
     // Load evaluator state from the hash frag.
     load_state_from_hashfrag(frag) {
         this.clear();
+        this.pause();
         this.parse(decodeURIComponent(frag.substring(1)));
     }
 
@@ -327,7 +328,7 @@ const MAX_ADDR = 0x8000000;
 class Context {
     constructor() {
         this.expr_class = "loc";
-        this.composite_model = "c";
+        this.composite_model = "p";
     }
 
     set_expr_class(expr_class) {
