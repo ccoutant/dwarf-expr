@@ -942,6 +942,14 @@ class Expr {
         return ops.join(";");
     }
 
+    // Rewind evaluation to the start.
+    rewind(stack) {
+        this.pc = 0;
+        if (this.view)
+            this.view.setpc(0);
+        stack.clear();
+    }
+
     // Clear the expression.
     clear() {
         this.expression = [];

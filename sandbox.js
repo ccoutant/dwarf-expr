@@ -26,7 +26,9 @@ class Controller {
         this.sview = sview;
         this.error_p = document.getElementById("error");
         this.note_p = document.getElementById("note");
-        this.live_button = document.getElementById("livebutton");
+        this.run_button = document.getElementById("runbutton");
+        this.pmodel_button = document.getElementById("pmodel");
+        this.mmodel_button = document.getElementById("mmodel");
         this.permalink = document.getElementById("permalink");
 
         context = new Context();
@@ -88,22 +90,29 @@ class Controller {
         });
 
         // Set up the composite model radio buttons.
-        let pmodel_button = document.getElementById("pmodel");
-        let mmodel_button = document.getElementById("mmodel");
-        pmodel_button.addEventListener("click", () => {
-            if (pmodel_button.checked)
+        this.pmodel_button.addEventListener("click", () => {
+            if (this.pmodel_button.checked)
                 context.set_composite_model("p");
         });
-        mmodel_button.addEventListener("click", () => {
-            if (mmodel_button.checked)
+        this.mmodel_button.addEventListener("click", () => {
+            if (this.mmodel_button.checked)
                 context.set_composite_model("m");
         });
 
-        // Set up the Live Evaluation button.
-        this.live_button.addEventListener("change", () => {
-            controller.live_evaluation = this.live_button.checked;
-            if (this.live_evaluation)
-                controller.run();
+        // Set up the Run button.
+        this.run_button.addEventListener("click", () => {
+            if (!controller.live_evaluation)
+                controller.resume();
+            else
+                controller.pause();
+            if (!controller.small_screen)
+                inputbox.focus();
+        });
+
+        // Set up the Rewind button.
+        let rewind_button = document.getElementById("rewindbutton");
+        rewind_button.addEventListener("click", () => {
+            controller.rewind();
             if (!this.small_screen)
                 inputbox.focus();
         });
@@ -206,17 +215,41 @@ class Controller {
             this.run();
     }
 
+    // Resume live evaluation.
+    resume() {
+        this.live_evaluation = true;
+        this.run_button.classList.add("on");
+        this.run();
+    }
+
     // Pause live evaluation.
     pause() {
         this.live_evaluation = false;
-        this.live_button.checked = false;
+        this.run_button.classList.remove("on");
+    }
+
+    // Run until paused.
+    async run() {
+        while (this.live_evaluation) {
+            if (!this.step_forward())
+                break;
+            await delay(125);
+        }
+    }
+
+    // Rewind evaluation to the start.
+    rewind() {
+        this.expr.rewind(this.stack);
+        if (!this.expr.at_end())
+            this.pause();
     }
 
     // Step backward one operation.
     step_backward() {
         this.clear_error();
-        this.pause();
         this.expr.step_backward(this.stack);
+        if (!this.expr.at_end())
+            this.pause();
     }
 
     // Step forward one operation.
@@ -233,7 +266,7 @@ class Controller {
         }
         if (this.expr.at_end()) {
             this.live_evaluation = true;
-            this.live_button.checked = true;
+            this.run_button.classList.add("on");
         }
         return r;
     }
@@ -256,15 +289,6 @@ class Controller {
         this.permalink.href = "#" + encodeURIComponent(this.expr.hash());
     }
 
-    // Run evaluation live.
-    async run() {
-        while (this.live_evaluation) {
-            if (!this.step_forward())
-                break;
-            await delay(200);
-        }
-    }
-
     // Edit the previous operation.
     edit_prev_op() {
         this.clear_error();
@@ -272,7 +296,7 @@ class Controller {
         this.inputbox.value = prev;
         if (this.expr.at_end()) {
             this.live_evaluation = true;
-            this.live_button.checked = true;
+            this.run_button.classList.add("on");
         }
     }
 

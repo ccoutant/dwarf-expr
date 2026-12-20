@@ -27,11 +27,11 @@
     <h1>DWARF Expression Evaluator</h1>
     <div class="consolecontainer">
         <p>
-            <input type="checkbox" name="evalmode" id="livebutton" checked />
-            <label for="livebutton" title="Live evaluation">Run</label>
-            <button id="backbutton" title="Step backward">&#x25c0;</button>
-            <button id="fwdbutton" title="Step forward">&#x25b6;</button>
             <button id="clearbutton">Clear</button>
+            <button id="rewindbutton" class="symbol" title="Rewind">&#x25c0;&#xfe0e;&#x25c0;&#xfe0e;</button>
+            <button id="backbutton" class="symbol" title="Step backward">&#x25c0;&#xfe0e;</button>
+            <button id="fwdbutton" class="symbol" title="Step forward">&#x25b6;&#xfe0e;</button>
+            <button id="runbutton" class="on">Run</button>
         </p>
         <p id="error"></p>
         <p id="note"></p>
