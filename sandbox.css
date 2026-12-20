@@ -125,6 +125,13 @@ h2 {
     left: -1.5em;
     text-align: right;
 }
+.box span.op {
+    display: inline-block;
+    min-width: 50%;
+}
+.box span.comment {
+    font-style: italic;
+}
 .box ul {
     margin: 0;
     padding-left: 2em;

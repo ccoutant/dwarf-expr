@@ -123,6 +123,7 @@ const dwarf_operations = {
 
 const dwarf_operation_rewrites = [
     [ /(\d+)/, "lit" ],
+    [ /([0-9]+\.[0-9e+-]*)/, "const_type", "float" ],
     [ /lit(\d+)/, "lit" ],
     [ /reg(\d+)/, "reg" ],
     [ /breg(\d+)/, "breg" ]
@@ -144,41 +145,54 @@ const dwarf_binop_aliases = [
     [ ">",  "gt" ]
 ];
 
-// Return n plus the singular or plural form of a word.
-
-function pluralize(n, singular) {
-    // We only need regular plurals for now...
-    let plural = singular + "s";
-    if (n == 1)
-        return n + " " + singular;
-    return n + " " + plural;
-}
-
 // Parse a dwarf operation.
 
-function parse_dwarf_opcode(str) {
-    let orig_str = str;
-    let m;
+function parse_dwarf_opcode(op) {
+    // Check for a comment.
+    let m = op.match(/^([^#]*)#(.*)/);
+    let comment = null;
+    if (m) {
+        op = m[1].trim();
+        comment = m[2].trim();
+    }
+
+    let tokens = op.split(/\s+/);
+    if (tokens.length < 1)
+        return;
+
+    let canonical_op = tokens.join(" ");
+    if (comment)
+        canonical_op += "#" + comment;
 
     // Check for a label.
     let label = null;
-    m = str.match(/^([a-z0-9_]+):(.*)/i);
+    let token = tokens[0];
+    m = token.match(/^([a-z0-9$._]+):(.*)$/i);
     if (m) {
+        tokens.shift();
         label = m[1];
-        str = m[2].trim();
+        if (m[2].trim())
+            tokens.unshift(m[2]);
     }
 
+    let opcode = tokens.shift();
+    if (!opcode)
+        opcode = "nop";
+
     // Strip off the optional "DW_OP_" prefix.
-    if (str.startsWith("DW_OP_"))
-        str = str.substring(6);
+    if (opcode.startsWith("DW_OP_"))
+        opcode = opcode.substring(6);
 
     // Rewrite certain abbreviated opcodes (e.g., "1" -> "lit 1").
     for (let i = 0; i < dwarf_operation_rewrites.length; i++) {
         let p = dwarf_operation_rewrites[i];
-        let re = new RegExp("^" + p[0].source + "(.*)", "i");
-        let m = str.match(re);
+        let re = new RegExp("^" + p[0].source + "$", "i");
+        let m = opcode.match(re);
         if (m) {
-            str = p[1] + " " + m[1] + m[2];
+            opcode = p[1];
+            if (p.length > 2)
+                tokens.unshift(p[2]);
+            tokens.unshift(m[1]);
             break;
         }
     }
@@ -187,23 +201,16 @@ function parse_dwarf_opcode(str) {
     // (e.g., "+" -> "plus").
     for (let i = 0; i < dwarf_binop_aliases.length; i++) {
         let p = dwarf_binop_aliases[i];
-        if (str.trim() == p[0]) {
-            str = p[1];
+        if (opcode == p[0]) {
+            opcode = p[1];
             break;
         }
     }
 
-    // Separate the opcode from the parameters.
-    // m[1] is the opcode, m[2] is the remainder of the string.
-    m = str.match(/^([a-z0-9_]+)(.*)/i);
-    if (!m)
-        throw `Unexpected input: "${str}"`;
-
     // Lookup the opcode in the operations table.
-    let opcode = m[1];
     let op_tuple = dwarf_operations[opcode.toLowerCase()];
     if (!op_tuple)
-        throw `Unknown opcode: "${m[1]}"`;
+        throw `Unknown opcode: "${opcode}"`;
 
     let opclass = op_tuple[0];
 
@@ -216,106 +223,116 @@ function parse_dwarf_opcode(str) {
     // the type of each parameter.
     let parm_types = op_tuple[1];
     let parms = [];
-    let parmstr = m[2].trim();
     for (let i = 0; i < parm_types.length; i++) {
-        if (!parmstr)
+        if (tokens.length < 1)
             throw `Opcode ${opcode} requires ${pluralize(parm_types.length, "parameter")}`;
-        let parm;
+        let parmstr = tokens.shift();
+        let parm = null;
         if (parm_types[i] == "i") {         // Integer
-            m = parmstr.match(/^0x([a-f0-9]+)(.*)/i);
+            m = parmstr.match(/^0x([a-f0-9]+)$/i);
             if (m) {
                 parm = parseInt(m[1], 16);
             } else {
-                m = parmstr.match(/^(-?[0-9]+)(.*)/i);
+                m = parmstr.match(/^(-?[0-9]+)$/i);
                 if (m)
                     parm = parseInt(m[1], 10);
             }
         } else if (parm_types[i] == "n") {  // Numeric (int or float)
-            m = parmstr.match(/^(-?[0-9.e+-]+)(.*)/i);
+            m = parmstr.match(/^(-?[0-9.e+-]+)$/i);
             if (m)
                 parm = parseFloat(m[1]);
         } else if (parm_types[i] == "a") {  // Address
-            m = parmstr.match(/^0x([a-f0-9]+)(.*)/i);
+            m = parmstr.match(/^0x([a-f0-9]+)$/i);
             if (m) {
                 parm = parseInt(m[1], 16);
             } else {
-                m = parmstr.match(/^([0-9]+)(.*)/i);
+                m = parmstr.match(/^([0-9]+)$/i);
                 if (m)
                     parm = parseInt(m[1], 10);
             }
         } else if (parm_types[i] == "t") {  // Type name
-            m = parmstr.match(/^([a-z0-9_]+)(.*)/i);
+            m = parmstr.match(/^([a-z0-9_]+)$/i);
             if (m)
                 parm = m[1];
         } else if (parm_types[i] == "l") {  // Label
-            m = parmstr.match(/^([a-z0-9_]+)(.*)/i);
+            m = parmstr.match(/^([a-z0-9$._]+)$/i);
             if (m)
                 parm = m[1];
         } else if (parm_types[i] == "r") {  // Register
-            m = parmstr.match(/^([0-9]+)(.*)/i);
+            m = parmstr.match(/^([0-9]+)$/i);
             if (m) {
                 parm = "r" + m[1];
             } else {
-                m = parmstr.match(/^([a-z0-9_]+)(.*)/i);
+                m = parmstr.match(/^([a-z0-9_]+)$/i);
                 if (m)
                     parm = m[1];
             }
         } else {
             throw `Unimplemented operation ${opcode}`;
         }
-        if (parm == null || (m[2] && !m[2].startsWith(" ")))
+        if (parm == null)
             throw `Unexpected input: "${parmstr}"`;
         parms.push(parm);
-        parmstr = m[2].trim();
     }
 
     // Make sure we've consumed the entire string.
-    if (parmstr)
-        throw `Too many parameters for ${opcode}: "${parmstr}"`;
+    if (tokens.length > 0)
+        throw `Too many parameters for ${opcode}: "${tokens.join(" ")}"`;
 
     switch (opclass) {
         case METAOP:
-            return new MetaOperation(label, opcode, parms, orig_str);
+            return new MetaOperation(label, opcode, parms, comment, canonical_op);
         case STACKOP:
-            return new StackOperation(label, opcode, parms, orig_str);
+            return new StackOperation(label, opcode, parms, comment, canonical_op);
         case LITOP:
-            return new LitOperation(label, opcode, parms, orig_str);
+            return new LitOperation(label, opcode, parms, comment, canonical_op);
         case UNARYOP:
-            return new UnaryOperation(label, opcode, parms, orig_str);
+            return new UnaryOperation(label, opcode, parms, comment, canonical_op);
         case BINARYOP:
-            return new BinaryOperation(label, opcode, parms, orig_str);
+            return new BinaryOperation(label, opcode, parms, comment, canonical_op);
         case CONVERTOP:
-            return new ConvertOperation(label, opcode, parms, orig_str);
+            return new ConvertOperation(label, opcode, parms, comment, canonical_op);
         case LOCATIONOP:
-            return new LocationOperation(label, opcode, parms, orig_str);
+            return new LocationOperation(label, opcode, parms, comment, canonical_op);
         case IMPLICITOP:
-            return new ImplicitOperation(label, opcode, parms, orig_str);
+            return new ImplicitOperation(label, opcode, parms, comment, canonical_op);
         case COMPOSITEOP:
-            return new CompositeOperation(label, opcode, parms, orig_str);
+            return new CompositeOperation(label, opcode, parms, comment, canonical_op);
         case DEREFOP:
-            return new DerefOperation(label, opcode, parms, orig_str);
+            return new DerefOperation(label, opcode, parms, comment, canonical_op);
         case REGVALOP:
-            return new RegvalOperation(label, opcode, parms, orig_str);
+            return new RegvalOperation(label, opcode, parms, comment, canonical_op);
         case CONTEXTOP:
-            return new ContextOperation(label, opcode, parms, orig_str);
+            return new ContextOperation(label, opcode, parms, comment, canonical_op);
         case FLOWOP:
-            return new FlowOperation(label, opcode, parms, orig_str);
+            return new FlowOperation(label, opcode, parms, comment, canonical_op);
         case UNIMPOP:
         default:
             throw `Unimplemented operation ${opcode}`;
     }
 }
 
+// Return n plus the singular or plural form of a word.
+
+function pluralize(n, singular) {
+    // We only need regular plurals for now...
+    let plural = singular + "s";
+    if (n == 1)
+        return n + " " + singular;
+    return n + " " + plural;
+}
+
 // Class Operation represents a DWARF operation.
 // Several subclasses represent the different classes of opcodes.
 
 class Operation {
-    constructor(opclass, label, opcode, parms, orig_str) {
+    constructor(opclass, label, opcode, parms, comment, canonical_op) {
         this.opclass = opclass;
         this.label = label;
         this.opcode = opcode;
         this.parms = parms;
-        this.orig_str = orig_str;
+        this.comment = comment;
+        this.canonical_op = canonical_op;
     }
 
     display() {
@@ -330,8 +347,8 @@ class Operation {
 }
 
 class StackOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(STACKOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(STACKOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -370,8 +387,8 @@ class StackOperation extends Operation {
 }
 
 class LitOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(LITOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(LITOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -384,8 +401,8 @@ class LitOperation extends Operation {
 }
 
 class UnaryOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(UNARYOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(UNARYOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -412,8 +429,8 @@ class UnaryOperation extends Operation {
 }
 
 class BinaryOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(BINARYOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(BINARYOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -494,6 +511,7 @@ class BinaryOperation extends Operation {
                 case "xor":
                     if (r.type != "int")
                         throw `${this.opcode}: stack operands must be integers`;
+                    r.value = b.value ^ a.value;
                     break;
                 case "le":
                     r.value = (b.value <= a.value) ? 1 : 0;
@@ -525,8 +543,8 @@ class BinaryOperation extends Operation {
 }
 
 class ConvertOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(CONVERTOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(CONVERTOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -539,8 +557,8 @@ class ConvertOperation extends Operation {
 }
 
 class LocationOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(LOCATIONOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(LOCATIONOP, label, opcode, parms, comment, canonical_op);
     }
 
     display() {
@@ -577,8 +595,8 @@ class LocationOperation extends Operation {
 }
 
 class ImplicitOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(IMPLICITOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(IMPLICITOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -605,8 +623,8 @@ class ImplicitOperation extends Operation {
 }
 
 class CompositeOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(COMPOSITEOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(COMPOSITEOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -678,8 +696,8 @@ class CompositeOperation extends Operation {
 }
 
 class DerefOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(DEREFOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(DEREFOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -696,8 +714,8 @@ class DerefOperation extends Operation {
 }
 
 class RegvalOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(REGVALOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(REGVALOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -710,8 +728,8 @@ class RegvalOperation extends Operation {
 }
 
 class ContextOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(CONTEXTOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(CONTEXTOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -726,8 +744,8 @@ class ContextOperation extends Operation {
 }
 
 class FlowOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(FLOWOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(FLOWOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -750,8 +768,8 @@ class FlowOperation extends Operation {
 }
 
 class MetaOperation extends Operation {
-    constructor(label, opcode, parms, orig_str) {
-        super(METAOP, label, opcode, parms, orig_str);
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(METAOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
@@ -912,7 +930,7 @@ class Expr {
             this.step_backward(stack);
         let prev = this.expression.pop();
         this.view.remove_last_op();
-        return prev.orig_str;
+        return prev.canonical_op;
     }
 
     // Clear the expression.
@@ -939,8 +957,18 @@ class ExprView {
     // Append an operation to the expression.
     append(op) {
         let opdiv = document.createElement("div");
+        let span = document.createElement("span");
+        span.classList.add("op");
         let t = document.createTextNode(op.display());
-        opdiv.appendChild(t);
+        span.appendChild(t);
+        opdiv.appendChild(span);
+        if (op.comment) {
+            span = document.createElement("span");
+            span.classList.add("comment");
+            t = document.createTextNode("# " + op.comment);
+            span.appendChild(t);
+            opdiv.appendChild(span);
+        }
         let ediv = this.ediv;
         ediv.insertBefore(opdiv, this.placeholder);
         ediv.scrollTop = Math.max(0, ediv.scrollHeight - ediv.clientHeight);

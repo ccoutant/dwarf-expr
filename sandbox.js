@@ -33,7 +33,10 @@ class Controller {
         this.stack = new Stack(sview);
         this.control_key_pressed = false;
         this.live_evaluation = true;
-        
+
+        let has_touch = "ontouchend" in document;
+        this.small_screen = has_touch && window.matchMedia("(height < 1024px)").matches;
+
         this.init();
     }
 
@@ -45,6 +48,7 @@ class Controller {
         // the Enter key is pressed.
         inputbox.addEventListener("keydown", (e) => {
             // console.log(e.key);
+            this.clear_error();
             if (e.key == "Enter") {
                 e.preventDefault();
                 controller.parse(inputbox.value);
@@ -99,21 +103,24 @@ class Controller {
             controller.live_evaluation = this.live_button.checked;
             if (this.live_evaluation)
                 controller.run();
-            inputbox.focus();
+            if (!this.small_screen)
+                inputbox.focus();
         });
 
         // Set up the Step Backward button.
         let back_button = document.getElementById("backbutton");
         back_button.addEventListener("click", () => {
             controller.step_backward();
-            inputbox.focus();
+            if (!this.small_screen)
+                inputbox.focus();
         });
 
         // Set up the Step Forward button.
         let fwd_button = document.getElementById("fwdbutton");
         fwd_button.addEventListener("click", () => {
             controller.step_forward();
-            inputbox.focus();
+            if (!this.small_screen)
+                inputbox.focus();
         });
 
         // Set up the Clear button.
@@ -127,8 +134,20 @@ class Controller {
         // Capture clicks anywhere in the evaluation area.
         let container = document.getElementsByClassName("exprstackcontainer").item(0);
         container.addEventListener("click", () => {
-            inputbox.focus();
+            if (!this.small_screen)
+                inputbox.focus();
         });
+
+        // Initialize context and expression from hash fragment.
+        if (window.location.hash) {
+            this.load_state_from_hashfrag(window.location.hash);
+        }
+        window.addEventListener("hashchange", () => {
+            controller.load_state_from_hashfrag(window.location.hash);
+        });
+
+        if (!this.small_screen)
+            this.inputbox.focus();
     }
 
     clear() {
@@ -136,12 +155,18 @@ class Controller {
         this.stack.clear();
         this.clear_error();
         this.inputbox.value = "";
-        this.inputbox.focus();
+        if (!this.small_screen)
+            this.inputbox.focus();
+    }
+
+    // Load evaluator state from the hash frag.
+    load_state_from_hashfrag(frag) {
+        this.clear();
+        this.parse(frag.substring(1));
     }
 
     // Parse the input box when enter is pressed.
     parse(cmd) {
-        this.clear_error();
         let parsed_ops = [];
 
         try {
@@ -151,8 +176,13 @@ class Controller {
                 let op = ops.shift().trim();
                 if (!op)
                     continue;
-                let parsed_op = parse_dwarf_opcode(op);
-                parsed_ops.push(parsed_op);
+                if (op.startsWith("@")) {
+                    this.parse_live_cmd(op.split(/\s+/));
+                } else {
+                    let parsed_op = parse_dwarf_opcode(op);
+                    if (parsed_op)
+                        parsed_ops.push(parsed_op);
+                }
             }
             this.inputbox.value = "";
         }
@@ -202,6 +232,9 @@ class Controller {
             this.live_button.checked = true;
         }
         return r;
+    }
+
+    parse_live_cmd(tokens) {
     }
 
     // Run evaluation live.
