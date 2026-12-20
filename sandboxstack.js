@@ -229,7 +229,7 @@ class UndefinedLocation extends SimpleLocation {
 }
 
 function new_composite_location(base) {
-    if (context.composite_model == "c")
+    if (context.composite_model == "p")
         return new CompositeLocation(base);
     else
         return new MappedLocation(base);

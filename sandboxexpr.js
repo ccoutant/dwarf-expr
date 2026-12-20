@@ -933,6 +933,15 @@ class Expr {
         return prev.canonical_op;
     }
 
+    // Return a URL hash component to reconstruct this expression.
+    hash() {
+        let ops = [];
+        this.expression.forEach((op) => {
+            ops.push(op.canonical_op);
+        });
+        return ops.join(";");
+    }
+
     // Clear the expression.
     clear() {
         this.expression = [];

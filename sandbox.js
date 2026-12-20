@@ -27,6 +27,7 @@ class Controller {
         this.error_p = document.getElementById("error");
         this.note_p = document.getElementById("note");
         this.live_button = document.getElementById("livebutton");
+        this.permalink = document.getElementById("permalink");
 
         context = new Context();
         this.expr = new Expr(eview);
@@ -87,11 +88,11 @@ class Controller {
         });
 
         // Set up the composite model radio buttons.
-        let cmodel_button = document.getElementById("cmodel");
+        let pmodel_button = document.getElementById("pmodel");
         let mmodel_button = document.getElementById("mmodel");
-        cmodel_button.addEventListener("click", () => {
-            if (cmodel_button.checked)
-                context.set_composite_model("c");
+        pmodel_button.addEventListener("click", () => {
+            if (pmodel_button.checked)
+                context.set_composite_model("p");
         });
         mmodel_button.addEventListener("click", () => {
             if (mmodel_button.checked)
@@ -162,7 +163,7 @@ class Controller {
     // Load evaluator state from the hash frag.
     load_state_from_hashfrag(frag) {
         this.clear();
-        this.parse(frag.substring(1));
+        this.parse(decodeURIComponent(frag.substring(1)));
     }
 
     // Parse the input box when enter is pressed.
@@ -193,11 +194,14 @@ class Controller {
         }
 
         // After the entire input has been parsed successfully,
-        // add the operations to the expression. If live
-        // evaluation is turned on, evaluate them.
+        // add the operations to the expression.
         parsed_ops.forEach((op) => {
             this.expr.append(op);
         });
+
+        this.update_permalink();
+
+        // If live evaluation is turned on, evaluate the expression.
         if (this.live_evaluation)
             this.run();
     }
@@ -235,6 +239,21 @@ class Controller {
     }
 
     parse_live_cmd(tokens) {
+        let opcode = tokens.shift();
+        switch (opcode) {
+            case "@pmodel":
+                context.set_composite_model("p");
+                break;
+            case "@mmodel":
+                context.set_composite_model("m");
+                break;
+            default:
+                throw `${opcode}: unknown opcode`;
+        }
+    }
+
+    update_permalink() {
+        this.permalink.href = "#" + encodeURIComponent(this.expr.hash());
     }
 
     // Run evaluation live.

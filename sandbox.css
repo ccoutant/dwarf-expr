@@ -34,8 +34,8 @@ h2 {
 }
 .exprstackviewport {
     width: min(calc(100vw - 20px), 60em);
-    height: calc(90vh - 6em);
-    height: calc(90svh - 6em);
+    height: calc(85vh - 6em);
+    height: calc(85svh - 6em);
     margin: 10px auto;
     overflow: scroll;
 }
@@ -125,12 +125,16 @@ h2 {
     left: -1.5em;
     text-align: right;
 }
-.box span.op {
+.box span {
     display: inline-block;
-    min-width: 50%;
+    vertical-align: top;
+}
+.box span.op {
+    min-width: 40%;
 }
 .box span.comment {
     font-style: italic;
+    max-width: 60%;
 }
 .box ul {
     margin: 0;
@@ -147,6 +151,14 @@ h2 {
     height: 4em;
     margin: 10px auto;
     text-align: center;
+}
+.footer {
+    width: min(calc(100vw - 20px), 60em);
+    margin: 0 auto;
+}
+.footer p {
+    text-align: left;
+    margin: 1em 12px;
 }
 .consolecontainer button {
     min-width: 3em;
