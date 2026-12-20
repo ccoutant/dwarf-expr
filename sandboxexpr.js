@@ -982,7 +982,7 @@ class ExprView {
         if (op.comment) {
             span = document.createElement("span");
             span.classList.add("comment");
-            t = document.createTextNode("# " + op.comment);
+            t = document.createTextNode(op.comment);
             span.appendChild(t);
             opdiv.appendChild(span);
         }
