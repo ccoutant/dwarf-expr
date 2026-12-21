@@ -162,7 +162,7 @@ function parse_dwarf_opcode(op) {
 
     let canonical_op = tokens.join(" ");
     if (comment)
-        canonical_op += "#" + comment;
+        canonical_op += " # " + comment;
 
     // Check for a label.
     let label = null;
