@@ -348,7 +348,8 @@ class Controller {
 // Class Context manages the context for expression evaluation.
 // Includes memory, registers, current object.
 
-const GR_WIDTH = 32
+const GR_WIDTH = 32;
+const FR_WIDTH = 80;
 const VR_WIDTH = GR_WIDTH * 8;
 const MAX_ADDR = 0x8000000;
 
@@ -369,9 +370,10 @@ class Context {
     register_width(reg) {
         if (reg.startsWith("v"))
             return VR_WIDTH;
+        if (reg.startsWith("f"))
+            return FR_WIDTH;
         return GR_WIDTH;
     }
-
 }
 
 // Delay for t microseconds.

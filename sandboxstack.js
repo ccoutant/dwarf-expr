@@ -91,7 +91,7 @@ class SimpleLocation extends StackElement {
     }
 
     default_mapping_mode() {
-        return "1:1";
+        return "dir";
     }
 
     display_offset() {
@@ -131,6 +131,8 @@ class RegisterLocation extends SimpleLocation {
     }
 
     default_mapping_mode() {
+        if (this.width == FR_WIDTH)
+            return "fp";
         return "lsb";
     }
 
@@ -506,15 +508,16 @@ class StackView {
                 if (m.start !== null) {
                     mtxt += display_bytes_and_bits(m.start) + ":";
                     if (m.start + m.width >= MAX_ADDR * 8)
-                        mtxt += "\u221e";
+                        mtxt += "\u221e";   // (Infinity symbol)
                     else
                         mtxt += display_bytes_and_bits(m.start + m.width);
                 } else {
-                    mtxt += "\u221e";
+                    mtxt += "\u221e";       // (Infinity symbol)
                 }
                 mtxt += ") ";
                 if ("mode" in m)
                     mtxt += `[${m.mode}] `;
+                mtxt += "\u21d2 ";          // (Double right arrow)
                 let t = document.createTextNode(mtxt);
                 lidiv.appendChild(t);
                 let subdiv = document.createElement("div");
