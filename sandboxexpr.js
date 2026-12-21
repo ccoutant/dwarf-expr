@@ -160,9 +160,7 @@ function parse_dwarf_opcode(op) {
     if (tokens.length < 1)
         return;
 
-    let canonical_op = tokens.join(" ");
-    if (comment)
-        canonical_op += " # " + comment;
+    let canonical_op = "";
 
     // Check for a label.
     let label = null;
@@ -173,6 +171,7 @@ function parse_dwarf_opcode(op) {
         label = m[1];
         if (m[2].trim())
             tokens.unshift(m[2]);
+        canonical_op += label + ":";
     }
 
     let opcode = tokens.shift();
@@ -218,6 +217,8 @@ function parse_dwarf_opcode(op) {
     // If the tuple has a third entry, that is the canonical form.
     if (op_tuple.length > 2)
         opcode = op_tuple[2];
+
+    canonical_op += opcode;
 
     // Parse the parameters. The second entry of the tuple encodes
     // the type of each parameter.
@@ -278,6 +279,11 @@ function parse_dwarf_opcode(op) {
     // Make sure we've consumed the entire string.
     if (tokens.length > 0)
         throw `Too many parameters for ${opcode}: "${tokens.join(" ")}"`;
+
+    if (parms.length > 0)
+        canonical_op += " " + parms.join(" ");
+    if (comment)
+        canonical_op += " # " + comment;
 
     switch (opclass) {
         case METAOP:
