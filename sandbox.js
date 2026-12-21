@@ -228,12 +228,14 @@ class Controller {
 
     // Add implicit DW_OP_push_object_address.
     add_implicit_push() {
+        this.clear_error();
         if (!this.expr.add_implicit_push())
             this.implpush_button.checked = false;
     }
 
     // Add implicit DW_OP_push_object_address.
     remove_implicit_push() {
+        this.clear_error();
         if (!this.expr.remove_implicit_push())
             this.implpush_button.checked = true;
     }
