@@ -851,6 +851,7 @@ class Expr {
         this.expression = [];
         this.pc = 0;
         this.trace = [];
+        this.implicit_push = false;
         if (view)
             view.setpc(0);
     }
@@ -865,6 +866,37 @@ class Expr {
         this.expression.push(op);
         if (this.view)
             this.view.append(op);
+    }
+
+    // Add implicit DW_OP_push_object_address.
+    add_implicit_push() {
+        if (this.trace.length > 0) {
+            controller.show_note("Can't add implicit DW_OP_push_object_address after starting evaluation.");
+            return false;
+        }
+        if (this.implicit_push)
+            return false;
+        this.implicit_push = true;
+        let op = new ContextOperation(null, "push_object_location", [], "Implicit push", "DW_OP_push_object_location")
+        this.expression.unshift(op);
+        if (this.view)
+            this.view.add_first_op(op);
+        return true;
+    }
+
+    // Remove implicit DW_OP_push_object_address.
+    remove_implicit_push() {
+        if (this.trace.length > 0) {
+            controller.show_note("Can't remove implicit DW_OP_push_object_address after starting evaluation.");
+            return false;
+        }
+        if (!this.implicit_push)
+            return false;
+        this.implicit_push = false;
+        this.expression.shift();
+        if (this.view)
+            this.view.remove_first_op();
+        return true;
     }
 
     // Step backward.
@@ -924,6 +956,11 @@ class Expr {
 
     // Edit the previous operation.
     edit_prev_op(stack) {
+        // We can't edit the implicit push.
+        if (this.implicit_push && this.expression.length == 1) {
+            controller.show_note("Can't edit implicit operation.");
+            return null;
+        }
         // We can't back up into a branch that has already been taken.
         let prevop = this.expression.length - 1;
         for (let i = 0; i < this.trace.length - 1; i++) {
@@ -979,6 +1016,16 @@ class ExprView {
 
     // Append an operation to the expression.
     append(op) {
+        let opdiv = this.render_op(op);
+        let ediv = this.ediv;
+        ediv.insertBefore(opdiv, this.placeholder);
+        ediv.scrollTop = Math.max(0, ediv.scrollHeight - ediv.clientHeight);
+        if (this.pcdiv === this.placeholder)
+            this.setpc(this.pc);
+    }
+
+    // Render the operation in a div.
+    render_op(op) {
         let opdiv = document.createElement("div");
         let span = document.createElement("span");
         span.classList.add("op");
@@ -992,11 +1039,7 @@ class ExprView {
             span.appendChild(t);
             opdiv.appendChild(span);
         }
-        let ediv = this.ediv;
-        ediv.insertBefore(opdiv, this.placeholder);
-        ediv.scrollTop = Math.max(0, ediv.scrollHeight - ediv.clientHeight);
-        if (this.pcdiv === this.placeholder)
-            this.setpc(this.pc);
+        return opdiv;
     }
 
     // Set the pc indicator.
@@ -1007,6 +1050,30 @@ class ExprView {
         opdiv.classList.add("atpc");
         this.pc = pc;
         this.pcdiv = opdiv;
+    }
+
+    // Insert an operation at the beginning of the expression.
+    // PC must be 0.
+    add_first_op(op) {
+        if (this.pcdiv !== this.ediv.firstElementChild)
+            return;
+        let opdiv = this.render_op(op);
+        let ediv = this.ediv;
+        ediv.insertBefore(opdiv, this.ediv.firstElementChild);
+        ediv.scrollTop = 0;
+        this.setpc(0);
+    }
+
+    // Remove the first (implicit push) operation.
+    remove_first_op() {
+        let first_op = this.ediv.firstElementChild;
+        if (first_op === this.placeholder)
+            return;
+        if (this.pcdiv !== first_op)
+            return;
+        this.ediv.removeChild(first_op);
+        this.pcdiv = null;
+        this.setpc(0);
     }
 
     // Remove the last operation.

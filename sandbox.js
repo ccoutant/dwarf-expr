@@ -27,6 +27,7 @@ class Controller {
         this.error_p = document.getElementById("error");
         this.note_p = document.getElementById("note");
         this.run_button = document.getElementById("runbutton");
+        this.implpush_button = document.getElementById("implpush");
         this.pmodel_button = document.getElementById("pmodel");
         this.mmodel_button = document.getElementById("mmodel");
         this.permalink = document.getElementById("permalink");
@@ -87,6 +88,15 @@ class Controller {
         valexpr_button.addEventListener("click", () => {
             if (valexpr_button.checked)
                 context.set_expr_class("val");
+        });
+
+        // Set up the implicit push checkbox.
+        let implpush_button = document.getElementById("implpush");
+        implpush_button.addEventListener("change", () => {
+            if (implpush_button.checked)
+                controller.add_implicit_push();
+            else
+                controller.remove_implicit_push();
         });
 
         // Set up the composite model radio buttons.
@@ -216,6 +226,18 @@ class Controller {
             this.run();
     }
 
+    // Add implicit DW_OP_push_object_address.
+    add_implicit_push() {
+        if (!this.expr.add_implicit_push())
+            this.implpush_button.checked = false;
+    }
+
+    // Add implicit DW_OP_push_object_address.
+    remove_implicit_push() {
+        if (!this.expr.remove_implicit_push())
+            this.implpush_button.checked = true;
+    }
+
     // Resume live evaluation.
     resume() {
         this.live_evaluation = true;
@@ -240,6 +262,7 @@ class Controller {
 
     // Rewind evaluation to the start.
     rewind() {
+        this.clear_error();
         this.expr.rewind(this.stack);
         if (!this.expr.at_end())
             this.pause();
