@@ -85,8 +85,8 @@ class SimpleLocation extends StackElement {
 
     add_bit_offset(bits) {
         let new_bit_offset = this.bit_offset + bits;
-        this.byte_offset += Math.floor(new_bit_offset / 8);
-        this.bit_offset = new_bit_offset % 8;
+        this.byte_offset += Math.floor(new_bit_offset / BITS_PER_BYTE);
+        this.bit_offset = new_bit_offset % BITS_PER_BYTE;
         return this;
     }
 
@@ -107,7 +107,7 @@ class MemoryLocation extends SimpleLocation {
     constructor(aspace, addr) {
         super(addr, 0);
         this.aspace = aspace;
-        this.width = MAX_ADDR * 8;
+        this.width = MAX_ADDR * BITS_PER_BYTE;
     }
 
     display() {
@@ -137,7 +137,7 @@ class RegisterLocation extends SimpleLocation {
     }
 
     display() {
-        let bits = this.byte_offset * 8 + this.bit_offset;
+        let bits = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
         return { kind: "LOC (REG)", storage: this.reg, offset: bits.toString() };
     }
 
@@ -266,7 +266,7 @@ class CompositeLocation extends SimpleLocation {
     overlay(ostart, owidth, loc) {
         let newpieces = [];
         let newwidth = 0;
-        let origin = this.byte_offset * 8 + this.bit_offset;
+        let origin = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
         let piece = this.pieces.shift();
 
         // Copy old pieces that are entirely before the overlay region.
@@ -507,7 +507,7 @@ class StackView {
                 let mtxt = "(";
                 if (m.start !== null) {
                     mtxt += display_bytes_and_bits(m.start) + ":";
-                    if (m.start + m.width >= MAX_ADDR * 8)
+                    if (m.start + m.width >= MAX_ADDR * BITS_PER_BYTE)
                         mtxt += "\u221e";   // (Infinity symbol)
                     else
                         mtxt += display_bytes_and_bits(m.start + m.width);
@@ -539,8 +539,8 @@ class StackView {
 }
 
 function display_bytes_and_bits(nbits) {
-    let nbytes = Math.floor(nbits / 8);
-    nbits = nbits % 8;
+    let nbytes = Math.floor(nbits / BITS_PER_BYTE);
+    nbits = nbits % BITS_PER_BYTE;
     let r = (nbytes >= 10) ? "0x" : "";
     r += nbytes.toString(16);
     if (nbits > 0)

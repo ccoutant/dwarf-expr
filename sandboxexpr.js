@@ -643,11 +643,11 @@ class CompositeOperation extends Operation {
             case "bit_piece":
                 nbits = this.parms[0];
                 if (this.opcode == "piece")
-                    nbits *= 8;
+                    nbits *= BITS_PER_BYTE;
                 stack.push(this.eval_piece(stack, nbits));
                 break;
             case "overlay":
-                stack.push(this.eval_overlay(stack, 8));
+                stack.push(this.eval_overlay(stack, BITS_PER_BYTE));
                 break;
             case "bit_overlay":
                 stack.push(this.eval_overlay(stack, 1));
@@ -739,12 +739,24 @@ class ContextOperation extends Operation {
     }
 
     eval(stack) {
+        let loc;
         switch (this.opcode) {
             case "push_object_location":
+                loc = context.current_object_location();
+                if (loc === null)
+                    loc = new UndefinedLocation();
+                stack.push(loc);
+                break;
             case "form_tls_location":
-            case "call_frame_cfa":
+                loc = new MemoryLocation(0, 0);
+                loc.add_offset(context.thread_pointer);
+                stack.push(loc);
+                break;
             case "push_lane":
-                throw `${this.opcode}: unimplemented`
+                stack.push(new StackValue(context.current_lane, "int"));
+                break;
+            case "call_frame_cfa":
+                throw `${this.opcode}: unimplemented`;
         }
     }
 }

@@ -348,15 +348,37 @@ class Controller {
 // Class Context manages the context for expression evaluation.
 // Includes memory, registers, current object.
 
-const GR_WIDTH = 32;
-const FR_WIDTH = 80;
-const VR_WIDTH = GR_WIDTH * 8;
-const MAX_ADDR = 0x8000000;
+const BIG_ENDIAN = 1;
+const LITTLE_ENDIAN = 2;
+
+const BITS_PER_BYTE = 8;
+
+const GR_WIDTH = 32;                    // Width of a general register (in bits)
+const FR_WIDTH = 64;                    // Width of a fp register
+const VR_WIDTH = GR_WIDTH * 8;          // Width of vector register (8 GR-size elements)
+
+const MAX_ADDR = 0x8000000;             // Size of an address space (in bytes)
+const CACHE_LINE_SIZE = VR_WIDTH / BITS_PER_BYTE;
+                                        // Size of a cache line in storage (in bytes)
+
+const THREAD_POINTER = 0x7000;          // Arbitrary value of the thread pointer
+const FRAME_BASE = 0x8000;              // Arbitrary value of the frame base
 
 class Context {
     constructor() {
-        this.expr_class = "loc";
-        this.composite_model = "p";
+        this.expr_class = "loc";        // locexpr or valexpr?
+        this.composite_model = "p";     // pieces model or mappings model
+        this.current_object_location = null;
+        this.current_lane = 0;
+        this.thread_pointer = THREAD_POINTER;
+        this.current_frame_base = FRAME_BASE;
+        this.byte_order = BIG_ENDIAN;
+        this.aspaces = [
+            new_storage("mem", MAX_ADDR, this.byte_order),
+            new_storage("aspace 1", MAX_ADDR, this.byte_order)
+        ];
+        this.registers = { };
+        new DataView(this.aspaces[0].get_cache_line(0)).setUint32(0, 0xdeadbeef); // FOR TESTING
     }
 
     set_expr_class(expr_class) {
@@ -373,6 +395,259 @@ class Context {
         if (reg.startsWith("f"))
             return FR_WIDTH;
         return GR_WIDTH;
+    }
+
+    mem_fetch(aspace, addr, bit_offset, nbits) {
+        if (aspace < 0 || aspace >= this.aspaces.length)
+            throw `address space ${aspace} not implemented`;
+        let storage = this.aspaces[aspace];
+        return storage.fetch(addr, bit_offset, nbits);
+    }
+
+    mem_store(aspace, addr, bit_offset, nbits, source) {
+        if (aspace < 0 || aspace >= this.aspaces.length)
+            throw `address space ${aspace} not implemented`;
+        let storage = this.aspaces[aspace];
+        storage.store(addr, bit_offset, nbits, source);
+    }
+
+    reg_fetch(reg, bit_offset, nbits) {
+        if (!(reg in this.registers)) {
+            this.registers[reg] = new_storage(reg, this.register_width(reg) / BITS_PER_BYTE, this.byte_order);
+        }
+        return this.registers[reg].fetch(0, bit_offset, nbits);
+    }
+
+    reg_store(reg, bit_offset, nbits, source) {
+        if (!(reg in this.registers)) {
+            this.registers[reg] = new_storage(reg, this.register_width(reg) / BITS_PER_BYTE, this.byte_order);
+        }
+        this.registers[reg].store(0, bit_offset, nbits, source);
+    }
+}
+
+function new_storage(name, size, endian) {
+    if (endian == BIG_ENDIAN)
+        return new BigEndianStorage(name, size);
+    else
+        return new LittleEndianStorage(name, size);
+}
+
+class Storage {
+    constructor(name, size) {
+        this.name = name;
+        this.size = size;
+        this.storage = { };
+    }
+
+    get_cache_line(cache_line_index) {
+        if (!(cache_line_index in this.storage)) {
+            this.storage[cache_line_index] = new ArrayBuffer(CACHE_LINE_SIZE);
+        }
+        return this.storage[cache_line_index];
+    }
+
+    dump() {
+        let txt = "";
+        let lines = keys(this.storage).sort();
+        let last = -1;
+        for (let i = 0; i < lines.length; i++) {
+            let index = lines[i];
+            let line = this.storage[index];
+            if (last >= 0 && last + 1 < index)
+                txt += "...\n";
+            for (let off = 0; off < CACHE_LINE_SIZE; off += 32) {
+                txt += this.dump_line(index * CACHE_LINE_SIZE + off, new DataView(line, off));
+            }
+            last = index;
+        }
+        return txt;
+    }
+
+    dump_line(addr, view) {
+        let txt = addr.toString(16).padStart(8, "0") + ":";
+        for (let i = 0; i < view.byteLength; i++) {
+            if (i % 4 == 0)
+                txt += " ";
+            txt += view.getUint8(i).toString(16).padStart(2, "0");
+        }
+        return txt + "\n"
+    }
+}
+
+class BigEndianStorage extends Storage {
+    constructor(name, size) {
+        super(name, size);
+    }
+
+    fetch(byte_offset, bit_offset, nbits) {
+        if (nbits > 4 * BITS_PER_BYTE)
+            throw "integers larger than 32 bits not supported";
+        if (byte_offset < 0 || bit_offset < 0)
+            throw "storage offset cannot be negative";
+
+        if (bit_offset > BITS_PER_BYTE) {
+            byte_offset += Math.floor(bit_offset / BITS_PER_BYTE);
+            bit_offset = bit_offset % BITS_PER_BYTE;
+        }
+
+        let dview = new DataView(new ArrayBuffer(4));
+        let dview_offset = 4 - Math.floor((nbits + 7) / BITS_PER_BYTE);
+
+        let sview = new ViewStorageWrapper(this);
+        let bitstream = new BigEndianBitStream(sview, byte_offset, bit_offset);
+
+        // Assemble bytes from bitstream into dview.
+        let odd_bits = nbits % BITS_PER_BYTE;
+        if (odd_bits > 0) {
+            // Fetch first partial byte.
+            let bits = bitstream.read_bits(odd_bits);
+            console.log(`first ${odd_bits} bits: ${bits.toString(16)}`);
+            dview.setUint8(dview_offset, bits);
+            dview_offset += 1;
+            nbits -= odd_bits;
+        }
+        while (nbits > 0) {
+            let byte = bitstream.read_bits(BITS_PER_BYTE);
+            console.log(`next byte: ${byte.toString(16)}`);
+            dview.setUint8(dview_offset, byte);
+            dview_offset += 1;
+            nbits -= BITS_PER_BYTE;
+        }
+        return dview.getUint32(0);
+    }
+
+    store(byte_offset, bit_offset, nbits, source) {
+        if (nbits > 4 * BITS_PER_BYTE)
+            throw "integers larger than 32 bits not supported";
+        if (byte_offset < 0 || bit_offset < 0)
+            throw "storage offset cannot be negative";
+
+        if (bit_offset > BITS_PER_BYTE) {
+            byte_offset += Math.floor(bit_offset / BITS_PER_BYTE);
+            bit_offset = bit_offset % BITS_PER_BYTE;
+        }
+
+        // Put the source value into a byte array.
+        let sview = new DataView(new ArrayBuffer(8));
+        sview.setUint32(0, source);
+        let sview_offset = 4 - Math.floor((nbits + 7) / BITS_PER_BYTE);
+
+        let bitstream = new BigEndianBitStream(sview, 0, 32 - nbits);
+
+        let dview = new ViewStorageWrapper(this);
+        let dview_offset = byte_offset;
+
+        // Assemble bytes from bitstream into dview.
+        let odd_bits = 8 - (bit_offset % BITS_PER_BYTE);
+        if (odd_bits > 0) {
+            // Fetch first partial byte.
+            let bits = bitstream.read_bits(odd_bits);
+            console.log(`first ${odd_bits} bits: ${bits.toString(16)}`);
+            let oldval = dview.getUint8(dview_offset);
+            let mask = 0xff << odd_bits;
+            if (nbits >= odd_bits) {
+                nbits -= odd_bits;
+            } else {
+                bits = bits << (odd_bits - nbits);
+                mask |= ((1 << odd_bits) - 1);
+                nbits = 0;
+            }
+            bits |= (oldval & mask);
+            dview.setUint8(dview_offset, bits);
+            dview_offset += 1;
+        }
+        while (nbits >= BITS_PER_BYTE) {
+            // Copy whole bytes.
+            let byte = bitstream.read_bits(BITS_PER_BYTE);
+            console.log(`next byte: ${byte.toString(16)}`);
+            dview.setUint8(dview_offset, byte);
+            dview_offset += 1;
+            nbits -= BITS_PER_BYTE;
+        }
+        if (nbits > 0) {
+            // Last partial byte.
+            let bits = bitstream.read_bits(BITS_PER_BYTE);
+            console.log(`last ${nbits} bits: ${bits.toString(16)}`);
+            let oldval = dview.getUint8(dview_offset);
+            let mask = 0xff >>> nbits;
+            bits |= (oldval & mask);
+            dview.setUint8(dview_offset, bits);
+        }
+    }
+}
+
+class ViewStorageWrapper {
+    constructor(storage) {
+        this.storage = storage;
+        this.line_index = -1;
+        this.view = null;
+        this.view_base = null;
+    }
+    
+    setUint8(offset, val) {
+        let line_index = Math.floor(offset / CACHE_LINE_SIZE);
+        if (line_index != this.line_index) {
+            this.line_index = line_index;
+            let line = this.storage.get_cache_line(line_index);
+            this.view = new DataView(line);
+            this.view_base = this.line_index * CACHE_LINE_SIZE;
+        }
+        this.view.setUint8(offset - this.view_base, val);
+    }
+
+    getUint8(offset) {
+        let line_index = Math.floor(offset / CACHE_LINE_SIZE);
+        if (line_index != this.line_index) {
+            this.line_index = line_index;
+            let line = this.storage.get_cache_line(line_index);
+            this.view = new DataView(line);
+            this.view_base = this.line_index * CACHE_LINE_SIZE;
+        }
+        return this.view.getUint8(offset - this.view_base);
+    }
+}
+
+class BigEndianBitStream {
+    constructor(view, byte_offset, bit_offset) {
+        this.view = view;
+        byte_offset += Math.floor(bit_offset / BITS_PER_BYTE);
+        bit_offset = bit_offset % BITS_PER_BYTE;
+        this.byte_offset = byte_offset;
+        this.cbyte = this.view.getUint8(this.byte_offset) << bit_offset;
+        this.bits_avail = BITS_PER_BYTE - bit_offset;
+    }
+
+    read_bits(nbits) {
+        let bits = this.cbyte;
+        if (nbits <= this.bits_avail) {
+            bits = bits << nbits;
+            this.cbyte = bits & 0xff;
+            bits = bits >>> BITS_PER_BYTE;
+            this.bits_avail -= nbits;
+        }
+        else {
+            this.byte_offset += 1;
+            let nextbyte = this.view.getUint8(this.byte_offset);
+            bits = (bits << this.bits_avail) | nextbyte;
+            bits = bits << (nbits - this.bits_avail);
+            this.cbyte = bits & 0xff;
+            bits = bits >>> BITS_PER_BYTE;
+            this.bits_avail += BITS_PER_BYTE - nbits;
+        }
+        return bits & ((1 << nbits) - 1);
+    }
+}
+
+class LittleEndianStorage extends Storage {
+    constructor(name, size) {
+        super(name, size);
+    }
+
+    fetch(byte_offset, bit_offset, nbits) {
+    }
+
+    store(byte_offset, bit_offset, nbits, source) {
     }
 }
 
