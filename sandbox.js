@@ -84,10 +84,12 @@ class Controller {
         this.locexpr_button.addEventListener("click", () => {
             if (this.locexpr_button.checked)
                 context.set_expr_class("loc");
+            controller.update_permalink();
         });
         this.valexpr_button.addEventListener("click", () => {
             if (this.valexpr_button.checked)
                 context.set_expr_class("val");
+            controller.update_permalink();
         });
 
         // Set up the implicit push checkbox.
@@ -96,16 +98,19 @@ class Controller {
                 controller.add_implicit_push();
             else
                 controller.remove_implicit_push();
+            controller.update_permalink();
         });
 
         // Set up the composite model radio buttons.
         this.pmodel_button.addEventListener("click", () => {
             if (this.pmodel_button.checked)
                 context.set_composite_model("p");
+            controller.update_permalink();
         });
         this.mmodel_button.addEventListener("click", () => {
             if (this.mmodel_button.checked)
                 context.set_composite_model("m");
+            controller.update_permalink();
         });
 
         // Set up the Run button.
@@ -174,6 +179,8 @@ class Controller {
         this.stack.clear();
         this.clear_error();
         this.inputbox.value = "";
+        this.implpush_button.checked = false;
+        this.update_permalink();
         if (!this.small_screen)
             this.inputbox.focus();
     }
@@ -308,6 +315,7 @@ class Controller {
                 break;
             case "implicit_push":
                 this.add_implicit_push();
+                this.implpush_button.checked = true;
                 break;
             case "locexpr":
                 this.locexpr_button.checked = true;
@@ -323,7 +331,10 @@ class Controller {
     }
 
     update_permalink() {
-        this.permalink.href = "#" + encodeURIComponent(this.expr.hash());
+        let liveops = "";
+        liveops += (context.expr_class == "loc") ? "locexpr;" : "valexpr;";
+        liveops += (context.composite_model == "p") ? "pmodel;" : "mmodel;";
+        this.permalink.href = "#" + encodeURIComponent(liveops + this.expr.hash());
     }
 
     // Edit the previous operation.

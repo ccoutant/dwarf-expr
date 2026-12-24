@@ -966,7 +966,7 @@ class Expr {
         if (this.implicit_push)
             return false;
         this.implicit_push = true;
-        let op = new ContextOperation(null, "push_object_location", [], "(implicit)", "push_object_location")
+        let op = new ContextOperation(null, "push_object_location", [], "(implicit)", "implicit_push");
         this.expression.unshift(op);
         if (this.view)
             this.view.add_first_op(op);
@@ -1087,6 +1087,7 @@ class Expr {
         this.expression = [];
         this.pc = 0;
         this.trace = [];
+        this.implicit_push = false;
         if (this.view)
             this.view.clear();
     }
