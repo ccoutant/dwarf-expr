@@ -27,6 +27,8 @@ class Controller {
         this.error_p = document.getElementById("error");
         this.note_p = document.getElementById("note");
         this.run_button = document.getElementById("runbutton");
+        this.locexpr_button = document.getElementById("locexpr");
+        this.valexpr_button = document.getElementById("valexpr");
         this.implpush_button = document.getElementById("implpush");
         this.pmodel_button = document.getElementById("pmodel");
         this.mmodel_button = document.getElementById("mmodel");
@@ -79,21 +81,18 @@ class Controller {
         });
 
         // Set up the expression class radio buttons.
-        let locexpr_button = document.getElementById("locexpr");
-        let valexpr_button = document.getElementById("valexpr");
-        locexpr_button.addEventListener("click", () => {
-            if (locexpr_button.checked)
+        this.locexpr_button.addEventListener("click", () => {
+            if (this.locexpr_button.checked)
                 context.set_expr_class("loc");
         });
-        valexpr_button.addEventListener("click", () => {
-            if (valexpr_button.checked)
+        this.valexpr_button.addEventListener("click", () => {
+            if (this.valexpr_button.checked)
                 context.set_expr_class("val");
         });
 
         // Set up the implicit push checkbox.
-        let implpush_button = document.getElementById("implpush");
-        implpush_button.addEventListener("change", () => {
-            if (implpush_button.checked)
+        this.implpush_button.addEventListener("change", () => {
+            if (this.implpush_button.checked)
                 controller.add_implicit_push();
             else
                 controller.remove_implicit_push();
@@ -197,13 +196,9 @@ class Controller {
                 let op = ops.shift().trim();
                 if (!op)
                     continue;
-                if (op.startsWith("@")) {
-                    this.parse_live_cmd(op.split(/\s+/));
-                } else {
-                    let parsed_op = parse_dwarf_opcode(op);
-                    if (parsed_op)
-                        parsed_ops.push(parsed_op);
-                }
+                let parsed_op = parse_dwarf_opcode(op);
+                if (parsed_op)
+                    parsed_ops.push(parsed_op);
             }
             this.inputbox.value = "";
         }
@@ -214,9 +209,13 @@ class Controller {
         }
 
         // After the entire input has been parsed successfully,
-        // add the operations to the expression.
+        // add the operations to the expression and execute
+        // any live commands.
         parsed_ops.forEach((op) => {
-            this.expr.append(op);
+            if (op.opclass == LIVEOP)
+                this.execute_live_op(op);
+            else
+                this.expr.append(op);
         });
 
         this.update_permalink();
@@ -297,14 +296,26 @@ class Controller {
         return r;
     }
 
-    parse_live_cmd(tokens) {
-        let opcode = tokens.shift();
-        switch (opcode) {
-            case "@pmodel":
+    execute_live_op(op) {
+        switch (op.opcode) {
+            case "pmodel":
+                this.pmodel_button.checked = true;
                 context.set_composite_model("p");
                 break;
-            case "@mmodel":
+            case "mmodel":
+                this.mmodel_button.checked = true;
                 context.set_composite_model("m");
+                break;
+            case "implicit_push":
+                this.add_implicit_push();
+                break;
+            case "locexpr":
+                this.locexpr_button.checked = true;
+                context.set_expr_class("loc");
+                break;
+            case "valexpr":
+                this.valexpr_button.checked = true;
+                context.set_expr_class("val");
                 break;
             default:
                 throw `${opcode}: unknown opcode`;
@@ -378,7 +389,6 @@ class Context {
             new_storage("aspace 1", MAX_ADDR, this.byte_order)
         ];
         this.registers = { };
-        new DataView(this.aspaces[0].get_cache_line(0)).setUint32(0, 0xdeadbeef); // FOR TESTING
     }
 
     set_expr_class(expr_class) {
@@ -584,7 +594,7 @@ class ViewStorageWrapper {
         this.view = null;
         this.view_base = null;
     }
-    
+
     setUint8(offset, val) {
         let line_index = Math.floor(offset / CACHE_LINE_SIZE);
         if (line_index != this.line_index) {

@@ -94,6 +94,18 @@ class SimpleLocation extends StackElement {
         return "1:1";
     }
 
+    fetch_loc() {
+        throw `dereference not implemented for this kind of location`;
+    }
+
+    fetch_int(nbits) {
+        throw `dereference not implemented for this kind of location`;
+    }
+
+    store_int(nbits, val) {
+        throw `store not implemented for this kind of location`;
+    }
+
     display_offset() {
         let r = (this.byte_offset >= 10) ? "0x" : "";
         r += this.byte_offset.toString(16);
@@ -108,6 +120,20 @@ class MemoryLocation extends SimpleLocation {
         super(addr, 0);
         this.aspace = aspace;
         this.width = MAX_ADDR * BITS_PER_BYTE;
+    }
+
+    fetch_loc() {
+        let addr = context.mem_fetch(this.aspace, this.byte_offset, this.bit_offset, GR_WIDTH);
+        return new MemoryLocation(0, addr);
+    }
+
+    fetch_int(nbits) {
+        let val = context.mem_fetch(this.aspace, this.byte_offset, this.bit_offset, nbits);
+        return val;
+    }
+
+    store_int(nbits, val) {
+        context.mem_store(this.aspace, this.byte_offset, this.bit_offset, nbits, val);
     }
 
     display() {
@@ -136,6 +162,23 @@ class RegisterLocation extends SimpleLocation {
         return "lsb";
     }
 
+    fetch_loc() {
+        let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
+        let addr = context.reg_fetch(this.reg, bit_offset, GR_WIDTH);
+        return new MemoryLocation(0, addr);
+    }
+
+    fetch_int(nbits) {
+        let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
+        let val = context.reg_fetch(this.reg, bit_offset, nbits);
+        return val;
+    }
+
+    store_int(nbits, val) {
+        let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
+        context.reg_store(this.reg, bit_offset, nbits, val);
+    }
+
     display() {
         let bits = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
         return { kind: "LOC (REG)", storage: this.reg, offset: bits.toString() };
@@ -152,8 +195,19 @@ class RegisterLocation extends SimpleLocation {
 class ImplicitLocation extends SimpleLocation {
     constructor(val, width) {
         super(0, 0);
+        // FIXME: Should use class Storage.
         this.value = val;
         this.width = width;
+    }
+
+    fetch_loc() {
+        return new MemoryLocation(0, this.value);
+    }
+
+    fetch_int(nbits) {
+        let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
+        let val = context.reg_fetch(this.reg, bit_offset, nbits);
+        return val;
     }
 
     display() {
@@ -201,6 +255,10 @@ class ImplicitPtrLocation extends SimpleLocation {
 
     default_mapping_mode() {
         return "iptr";
+    }
+
+    fetch_loc() {
+        return this.refloc;
     }
 
     display() {

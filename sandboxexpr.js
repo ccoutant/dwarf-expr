@@ -16,8 +16,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // Operation classes
-const UNIMPOP = -1;         // Unimplemented operations
-const METAOP = 0;           // Meta operations (for simulator only)
+const UNIMPOP = 0;          // Unimplemented operations
 const STACKOP = 1;          // Stack operations
 const LITOP = 2;            // Literal and constant operations
 const UNARYOP = 3;          // Unary arithmetic operations
@@ -30,6 +29,8 @@ const DEREFOP = 9;          // Dereferencing operations
 const REGVALOP = 10;        // Register value operations
 const CONTEXTOP = 11;       // Context query operations
 const FLOWOP = 12;          // Control flow operations
+const SIMOP = 13;           // Simulator operations (for simulator only)
+const LIVEOP = 14;          // Live operations (for simulator only)
 
 // map operation name to [class, operand_types, alias]
 const dwarf_operations = {
@@ -93,7 +94,9 @@ const dwarf_operations = {
     "offset":                   [ BINARYOP, "" ],
     "bit_offset":               [ BINARYOP, "" ],
     "deref":                    [ DEREFOP, "" ],
+    "fetch_ptr":                [ DEREFOP, "", "deref" ],
     "deref_size":               [ DEREFOP, "i" ],
+    "deref_bits":               [ DEREFOP, "i" ],
     "deref_type":               [ DEREFOP, "it" ],
     "aspace_deref":             [ DEREFOP, "" ],
     "aspace_deref_size":        [ DEREFOP, "i" ],
@@ -117,8 +120,13 @@ const dwarf_operations = {
     "call4":                    [ FLOWOP, "l", "call" ],
     "call_ref":                 [ FLOWOP, "l", "call" ],
     "entry_value":              [ UNIMPOP, "e" ],
-    "store":                    [ METAOP, "" ],
-    "end":                      [ METAOP, "" ]
+    "store":                    [ SIMOP, "i" ],
+    "end":                      [ SIMOP, "" ],
+    "pmodel":                   [ LIVEOP, "" ],
+    "mmodel":                   [ LIVEOP, "" ],
+    "implicit_push":            [ LIVEOP, "" ],
+    "locexpr":                  [ LIVEOP, "" ],
+    "valexpr":                  [ LIVEOP, "" ]
 };
 
 const dwarf_operation_rewrites = [
@@ -286,8 +294,6 @@ function parse_dwarf_opcode(op) {
         canonical_op += " # " + comment;
 
     switch (opclass) {
-        case METAOP:
-            return new MetaOperation(label, opcode, parms, comment, canonical_op);
         case STACKOP:
             return new StackOperation(label, opcode, parms, comment, canonical_op);
         case LITOP:
@@ -312,6 +318,10 @@ function parse_dwarf_opcode(op) {
             return new ContextOperation(label, opcode, parms, comment, canonical_op);
         case FLOWOP:
             return new FlowOperation(label, opcode, parms, comment, canonical_op);
+        case SIMOP:
+            return new SimOperation(label, opcode, parms, comment, canonical_op);
+        case LIVEOP:
+            return new LiveOperation(label, opcode, parms, comment, canonical_op);
         case UNIMPOP:
         default:
             throw `Unimplemented operation ${opcode}`;
@@ -575,6 +585,7 @@ class LocationOperation extends Operation {
     }
 
     eval(stack) {
+        let addr, aspace;
         switch (this.opcode) {
             case "undefined":
                 stack.push(new UndefinedLocation());
@@ -586,8 +597,8 @@ class LocationOperation extends Operation {
                 stack.push(new MemoryLocation(0, this.parms[0]));
                 break;
             case "mem":
-                let addr = stack.pop();
-                let aspace = stack.pop();
+                addr = stack.pop();
+                aspace = stack.pop();
                 if (addr.elemkind != "value" || aspace.elemkind != "value")
                     throw `${this.opcode}: stack operands must be integer values`;
                 stack.push(new MemoryLocation(aspace.value, addr.value));
@@ -707,14 +718,61 @@ class DerefOperation extends Operation {
     }
 
     eval(stack) {
+        let loc, val, aspace, addr;
         switch (this.opcode) {
             case "deref":
+                loc = stack.pop();
+                if (loc.elemkind != "location")
+                    throw `${this.opcode}: top of stack must be a location`;
+                stack.push(loc.fetch_loc());
+                break;
             case "deref_size":
+                loc = stack.pop();
+                if (loc.elemkind != "location")
+                    throw `${this.opcode}: top of stack must be a location`;
+                val = loc.fetch_int(this.parms[0] * BITS_PER_BYTE);
+                stack.push(new StackValue(val, "int"));
+                break;
+            case "deref_bits":
+                loc = stack.pop();
+                if (loc.elemkind != "location")
+                    throw `${this.opcode}: top of stack must be a location`;
+                val = loc.fetch_int(this.parms[0]);
+                stack.push(new StackValue(val, "int"));
+                break;
             case "deref_type":
+                loc = stack.pop();
+                if (loc.elemkind != "location")
+                    throw `${this.opcode}: top of stack must be a location`;
+                val = loc.fetch_int(this.parms[0]);
+                stack.push(new StackValue(val, this.parms[1]));
+                break;
             case "aspace_deref":
+                addr = stack.pop();
+                aspace = stack.pop();
+                if (addr.elemkind != "value" || aspace.elemkind != "value")
+                    throw `${this.opcode}: stack operands must be integer values`;
+                loc = new MemoryLocation(aspace.value, addr.value);
+                stack.push(loc.fetch_loc());
+                break;
             case "aspace_deref_size":
+                addr = stack.pop();
+                aspace = stack.pop();
+                if (addr.elemkind != "value" || aspace.elemkind != "value")
+                    throw `${this.opcode}: stack operands must be integer values`;
+                loc = new MemoryLocation(aspace.value, addr.value);
+                val = loc.fetch_int(this.parms[0]);
+                stack.push(new StackValue(val, "int"));
+                break;
             case "aspace_deref_type":
-                throw `${this.opcode}: unimplemented`
+                addr = stack.pop();
+                aspace = stack.pop();
+                if (addr.elemkind != "value" || aspace.elemkind != "value")
+                    throw `${this.opcode}: stack operands must be integer values`;
+                loc = new MemoryLocation(aspace.value, addr.value);
+                val = loc.fetch_int(this.parms[0]);
+                stack.push(new StackValue(val, this.parms[1]));
+                break;
         }
     }
 }
@@ -742,7 +800,7 @@ class ContextOperation extends Operation {
         let loc;
         switch (this.opcode) {
             case "push_object_location":
-                loc = context.current_object_location();
+                loc = context.current_object_location;
                 if (loc === null)
                     loc = new UndefinedLocation();
                 stack.push(loc);
@@ -785,38 +843,51 @@ class FlowOperation extends Operation {
     }
 }
 
-class MetaOperation extends Operation {
+class SimOperation extends Operation {
     constructor(label, opcode, parms, comment, canonical_op) {
-        super(METAOP, label, opcode, parms, comment, canonical_op);
+        super(SIMOP, label, opcode, parms, comment, canonical_op);
     }
 
     eval(stack) {
-        let a;
+        let loc, val;
         switch (this.opcode) {
             case "store":
-                throw `${this.opcode}: unimplemented`;
+                val = stack.pop();
+                loc = stack.pop();
+                if (val.elemkind != "value")
+                    throw `${this.opcode}: top of stack must be a value`;
+                if (loc.elemkind != "location")
+                    throw `${this.opcode}: second item on stack must be a location`;
+                loc.store_int(this.parms[0] * BITS_PER_BYTE, val.value);
+                break;
             case "end":
-                a = stack.elem(0);
+                loc = stack.elem(0);
                 if (context.expr_class == "loc") {
-                    if (!a.is_location()) {
-                        if (a.type != "int")
+                    if (!loc.is_location()) {
+                        if (loc.type != "int")
                             throw "expression was expected to yield a location";
                         // DWARF 5 compatibility
                         stack.pop();
-                        stack.push(new MemoryLocation(0, a.value));
+                        stack.push(new MemoryLocation(0, loc.value));
                     }
                     if (context.composite_model == "m") {
-                        if (!a.is_composite()) {
+                        if (!loc.is_composite()) {
                             stack.pop();
                             stack.push(new_composite_location(a));
                         }
                     }
                 } else {
-                    if (!a.is_value())
+                    if (!loc.is_value())
                         throw "expression was expected to yield a value";
                 }
                 break;
         }
+    }
+}
+
+class LiveOperation extends Operation {
+    constructor(label, opcode, parms, comment, canonical_op) {
+        super(LIVEOP, label, opcode, parms, comment, canonical_op);
     }
 }
 
@@ -895,7 +966,7 @@ class Expr {
         if (this.implicit_push)
             return false;
         this.implicit_push = true;
-        let op = new ContextOperation(null, "push_object_location", [], "Implicit push", "DW_OP_push_object_location")
+        let op = new ContextOperation(null, "push_object_location", [], "(implicit)", "push_object_location")
         this.expression.unshift(op);
         if (this.view)
             this.view.add_first_op(op);
