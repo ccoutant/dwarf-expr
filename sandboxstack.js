@@ -200,6 +200,10 @@ class ImplicitLocation extends SimpleLocation {
         this.width = width;
     }
 
+    default_mapping_mode() {
+        return "lsb";
+    }
+
     fetch_loc() {
         return new MemoryLocation(0, this.value);
     }
@@ -211,7 +215,6 @@ class ImplicitLocation extends SimpleLocation {
     }
 
     display() {
-        let offset = `${this.byte_offset}:${this.bit_offset}`;
         return { kind: "LOC (IMPLICIT)", storage: this.value, offset: this.display_offset() };
     }
 
@@ -541,8 +544,6 @@ class StackView {
         let txt2 = "";
         if ("value" in loc)
             txt2 += " " + loc.value;
-        if ("storage" in loc)
-            txt2 += " " + loc.storage;
         if ("addr" in loc)
             txt2 += " " + loc.addr;
         if ("offset" in loc)
@@ -551,6 +552,14 @@ class StackView {
             txt += ":" + txt2;
         let t = document.createTextNode(txt);
         block.appendChild(t);
+        if ("storage" in loc) {
+            let uldiv = document.createElement("ul");
+            let lidiv = document.createElement("li");
+            let t = document.createTextNode("0x" + loc.storage.toString(16).padStart(4, "0"));
+            lidiv.appendChild(t);
+            uldiv.appendChild(lidiv);
+            block.appendChild(uldiv);
+        }
         if ("subloc" in loc) {
             let uldiv = document.createElement("ul");
             let lidiv = document.createElement("li");

@@ -873,7 +873,7 @@ class SimOperation extends Operation {
                     if (context.composite_model == "m") {
                         if (!loc.is_composite()) {
                             stack.pop();
-                            stack.push(new_composite_location(a));
+                            stack.push(new_composite_location(loc));
                         }
                     }
                 } else {
