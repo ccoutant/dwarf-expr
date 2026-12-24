@@ -146,6 +146,7 @@ h2 {
     display: inline-block;
     vertical-align: middle;
     width: auto;
+    margin: 0.5em;
 }
 .consolecontainer {
     width: 100%;

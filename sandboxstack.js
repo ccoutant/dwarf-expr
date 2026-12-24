@@ -91,7 +91,7 @@ class SimpleLocation extends StackElement {
     }
 
     default_mapping_mode() {
-        return "dir";
+        return "1:1";
     }
 
     display_offset() {
@@ -245,7 +245,7 @@ class CompositeLocation extends SimpleLocation {
         if (base) {
             this.byte_offset = base.byte_offset;
             this.bit_offset = base.bit_offset;
-            this.width = base.width;
+            this.width = base.width - (base.byte_offset * BITS_PER_BYTE + base.bit_offset);
             let newbase = base.clone().clear_offset();
             this.pieces.push({ start: 0, width: base.width, loc: newbase });
         }
@@ -271,7 +271,7 @@ class CompositeLocation extends SimpleLocation {
 
         // Copy old pieces that are entirely before the overlay region.
         while (piece && piece.start + piece.width <= ostart + origin) {
-            console.log(`before: ${piece.start} ${piece.width}`);
+            // console.log(`before: ${piece.start} ${piece.width}`);
             newpieces.push(piece);
             newwidth += piece.width;
             piece = this.pieces.shift();
@@ -279,14 +279,14 @@ class CompositeLocation extends SimpleLocation {
 
         // Split piece that is partially overlayed at the beginning of the overlay.
         if (piece && piece.start < ostart + origin) {
-            console.log(`split1: ${piece.start} ${piece.width}`);
+            // console.log(`split1: ${piece.start} ${piece.width}`);
             newpieces.push({ start: piece.start, width: ostart + origin - piece.start, loc: piece.loc });
             newwidth = ostart + origin;
             let nbits = newwidth - piece.start;
             let pwidth = piece.width - nbits;
             let newloc = piece.loc.clone().add_bit_offset(nbits);
             piece = { start: newwidth, width: pwidth, loc: newloc };
-            console.log(`remnant: ${newwidth} ${pwidth} adjust ${nbits}`);
+            // console.log(`remnant: ${newwidth} ${pwidth} adjust ${nbits}`);
         }
 
         // Insert undefined gap if necessary.
@@ -299,20 +299,20 @@ class CompositeLocation extends SimpleLocation {
         if (owidth > 0) {
             newpieces.push({ start: ostart + origin, width: owidth, loc: loc });
             newwidth += owidth;
-            console.log(`overlay: ${origin}+${ostart} ${owidth}`);
+            // console.log(`overlay: ${origin}+${ostart} ${owidth}`);
         }
 
         // Skip over old pieces that are wholly overlayed.
         while (piece && piece.start + piece.width <= newwidth) {
-            console.log(`skip: ${piece.start} ${piece.width}`);
+            // console.log(`skip: ${piece.start} ${piece.width}`);
             piece = this.pieces.shift();
         }
 
         // Split piece that is partially overlayed at the end of the overlay.
         if (piece && piece.start < newwidth) {
-            console.log(`split2: ${piece.start} ${piece.width}`);
+            // console.log(`split2: ${piece.start} ${piece.width}`);
             let nbits = newwidth - piece.start;
-            console.log(`adjust: ${nbits}`);
+            // console.log(`adjust: ${nbits}`);
             let newloc = piece.loc.clone().add_bit_offset(nbits);
             newpieces.push({ start: piece.start + nbits, width: piece.width - nbits, loc: newloc });
             newwidth += piece.width - nbits;
@@ -321,7 +321,7 @@ class CompositeLocation extends SimpleLocation {
 
         // Copy remaining pieces.
         while (piece) {
-            console.log(`after: ${piece.start} ${piece.width}`);
+            // console.log(`after: ${piece.start} ${piece.width}`);
             newpieces.push(piece);
             newwidth += piece.width;
             piece = this.pieces.shift();
@@ -360,9 +360,10 @@ class MappedLocation extends SimpleLocation {
         this.mappings = [];
         if (base) {
             let mode = base.default_mapping_mode();
-            let m = new Mapping(null, base.width, mode, base)
+            let base_width = base.width - (base.byte_offset * BITS_PER_BYTE + base.bit_offset);
+            let m = new Mapping(null, base_width, mode, base)
             this.mappings.push(m);
-            this.width = base.width;
+            this.width = base_width;
         }
     }
 
@@ -504,22 +505,30 @@ class StackView {
             loc.mappings.forEach((m) => {
                 let lidiv = document.createElement("li");
                 let mstart, mend;
-                let mtxt = "(";
+                let mtxt = "[";
+                let locstart = m.loc.byte_offset * BITS_PER_BYTE + m.loc.bit_offset;
                 if (m.start !== null) {
                     mtxt += display_bytes_and_bits(m.start) + ":";
                     if (m.start + m.width >= MAX_ADDR * BITS_PER_BYTE)
                         mtxt += "\u221e";   // (Infinity symbol)
                     else
                         mtxt += display_bytes_and_bits(m.start + m.width);
+                } else if (locstart + m.width < MAX_ADDR * BITS_PER_BYTE) {
+                    mtxt += display_bytes_and_bits(m.start) + ":";
+                    mtxt += display_bytes_and_bits(m.start + m.width);
                 } else {
                     mtxt += "\u221e";       // (Infinity symbol)
                 }
-                mtxt += ") ";
-                if ("mode" in m)
-                    mtxt += `[${m.mode}] `;
+                mtxt += "] ";
                 mtxt += "\u21d2 ";          // (Double right arrow)
                 let t = document.createTextNode(mtxt);
                 lidiv.appendChild(t);
+                if ("mode" in m) {
+                    let sub = document.createElement("sub");
+                    let t = document.createTextNode(m.mode);
+                    sub.appendChild(t);
+                    lidiv.appendChild(sub);
+                }
                 let subdiv = document.createElement("div");
                 subdiv.classList.add("subloc");
                 this.render_loc(subdiv, m.loc.display());
