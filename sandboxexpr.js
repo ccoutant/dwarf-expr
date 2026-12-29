@@ -648,6 +648,8 @@ class ImplicitOperation extends Operation {
                 stack.push(new ImplicitLocation(a.value, 32));
                 break;
             case "implicit_pointer":
+                if (this.parms[1] != 0)
+                    throw `${this.opcode}: non-zero OFFSET parameter not supported`;
                 stack.push(new ImplicitPtrRefLocation(this.parms[0]));
                 break;
             case "form_implicit_pointer":

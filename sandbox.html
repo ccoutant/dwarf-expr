@@ -92,14 +92,17 @@
 
 <p>Type DWARF expression operations in the input line and press return.
 Enter inline parameters after the opcode, separated by spaces.
-The expression is evaluated live, as you type it, when the "Run" button is on.</p>
+The expression is evaluated live, as you type it, when the “Run” button is on.</p>
+
+<p>You can add a label to an operation as a target for a <code>skip</code> or <code>bra</code> operation.
+Enter the label followed by a “:” before the opcode.</p>
 
 <p>Multiple operations, separated by semicolons, can be entered on one line.
-All text after a "#" up to the next semicolon or end of line, is treated as a comment.</p>
+All text after a “#” up to the next semicolon or end of line, is treated as a comment.</p>
 
 <p>Evaluation pauses at an evaluation error, or at a backward branch (to guard
 against infinite loops).
-Press "Run" to resume live execution, or press
+Press “Run” to resume live execution, or press
 the &#x25b6;&#xfe0e; button (or the down arrow key) to step forward one operation
 at a time.</p>
 
@@ -109,17 +112,17 @@ step at a time.</p>
 <p>The &#x25c0;&#xfe0e;&#x25c0;&#xfe0e; button rewinds execution
 to the beginning, clearing the stack.</p>
 
-<p>The "Location" and "Value" buttons at the top of the expression pane
+<p>The “Location” and “Value” buttons at the top of the expression pane
 let you select the required result kind of the expression.</p>
 
-<p>The "Impl. push" toggle adds or removes the implicit
+<p>The “Impl. push” toggle adds or removes the implicit
 <code>DW_OP_push_object_location</code> operation that is expected for
 certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
 <code>DW_AT_data_location</code>).</p>
 
 <h2>DWARF operations</h2>
 
-<p>You do not need to type the "DW_OP_" prefix.</p>
+<p>You do not need to type the <code>DW_OP_</code> prefix.</p>
 
 <p>Supported operations:</p>
 
@@ -178,11 +181,11 @@ certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
 <li><code>lt</code> (<em>or</em> &lt;)</li>
 <li><code>gt</code> (<em>or</em> >)</li>
 <li><code>ne</code> (<em>or</em> !=)</li>
-<li><code>skip</code></li>
-<li><code>bra</code></li>
+<li><code>skip</code> <em>LABEL</em></li>
+<li><code>bra</code> <em>LABEL</em></li>
 </ul>
 
-<p>Unimplemented operations:</p>
+<p>Unimplemented and unsupported operations:</p>
 
 <ul class="twocol">
 <li><code>constx</code> <em>INDEX</em></li>
@@ -195,19 +198,18 @@ certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
 <li><code>regval_type</code> <em>REG</em> <em>TYPE</em></li>
 <li><code>regval_bits</code> <em>NBITS</em></li>
 <li><code>call_frame_cfa</code></li>
-<li><code>call</code></li>
-<li><code>call2</code></li>
-<li><code>call4</code></li>
-<li><code>call_ref</code></li>
-<li><code>entry_value</code></li>
+<li><code>call*</code> <em>REF</em></li>
+<li><code>entry_value</code> <em>EXPR</em></li>
 </ul>
 
-<p>Literals and constants can be entered alone without the "lit" opcode.
+<p>Literals and constants can be entered alone without the “lit” opcode.
 All literal and constant operations simply push a value on the stack
 without regard to sign.</p>
 
 <p>For <code>const_type</code>, <code>convert</code>, <code>deref_type</code>, and <code>aspace_deref_type</code>,
-the type may be "int" or "float".</p>
+the type may be “int” or “float”.</p>
+
+<p>For <code>implicit_pointer</code>, the <em>OFFSET</em> parameter must be 0.</p>
 
 <h2>Evaluation context</h2>
 
@@ -215,8 +217,8 @@ the type may be "int" or "float".</p>
 Addresses within each address space can range from 0 to 0x7ffffff.</p>
 
 <p>Registers can have arbitrary names.
-If a register name begins with "f", it is a floating-point register (64 bits);
-if the name begins with "v", it is a vector register (8 &times; 32 bits);
+If a register name begins with “f”, it is a floating-point register (64 bits);
+if the name begins with “v”, it is a vector register (8 &times; 32 bits);
 otherwise, it is a general register (32 bits).</p>
 
 <p>The thread pointer has the (arbitrary) address 0x7000 in address space 0.
@@ -231,11 +233,15 @@ TLS locations are formed by adding the TLS offset to the thread pointer.</p>
 <p>The following experimental operations are supported:</p>
 
 <ul>
+<li><code>form_implicit_pointer</code></li>
 <li><code>overlay</code></li>
 <li><code>bit_overlay</code></li>
 <li><code>fetch_ptr</code></li>
 <li><code>deref_bits</code> <em>SIZE</em></li>
 </ul>
+
+<p>The <code>form_implicit_pointer</code> operation pops a location <em>LOC</em> from the stack
+and pushes a new implicit pointer location that refers to <em>LOC</em>.</p>
 
 <p>The overlay operations implement the proposal in Issue <a href="https://dwarfstd.org/issues/251120.1.html">251120.1</a>.</p>
 
@@ -262,10 +268,10 @@ or when it refers to an undefined location.
 Implicit pointer locations test as not equal to 0.</p>
 
 <p>This simulator implements either of two composite models.
-The "Pieces model" button at the top of the stack pane
+The “Pieces model” button at the top of the stack pane
 selects the pieces model, as used for DWARF 5 composites and
 extended by the overlay proposal in Issue <a href="https://dwarfstd.org/issues/251120.1.html">251120.1</a>.
-The "Mappings model" button selects the mappings model
+The “Mappings model” button selects the mappings model
 as described in Issue <a href="https://dwarfstd.org/issues/260422.1.html">260422.1</a>.</p>
 
 <h2>Extended operations for the simulator</h2>
@@ -279,15 +285,15 @@ consumer (debugger) operations:</p>
 </ul>
 
 <p>The <code>store</code> operation pops two items from the stack: a VALUE
-and a LOCATION. It then stores the value at that location,
+and a LOCATION. It then stores the value at the location,
 emulating the action of a debugger writing to the process
 context. This operation can be used to store to memory
 or a register.</p>
 
 <p>The <code>end</code> operation checks the top-of-stack item against
-the required result kind ("location" or "value"), converting
+the required result kind (“location” or “value”), converting
 if necessary and if possible.
-In the "mappings" composite model, the <code>end</code> operation
+In the “mappings” composite model, the <code>end</code> operation
 also will establish a default mapping if the result is
 a simple location.</p>
 <!-- end help -->

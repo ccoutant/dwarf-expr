@@ -2,14 +2,17 @@
 
 Type DWARF expression operations in the input line and press return.
 Enter inline parameters after the opcode, separated by spaces.
-The expression is evaluated live, as you type it, when the "Run" button is on.
+The expression is evaluated live, as you type it, when the “Run” button is on.
+
+You can add a label to an operation as a target for a `skip` or `bra` operation.
+Enter the label followed by a “:” before the opcode.
 
 Multiple operations, separated by semicolons, can be entered on one line.
-All text after a "#" up to the next semicolon or end of line, is treated as a comment.
+All text after a “#” up to the next semicolon or end of line, is treated as a comment.
 
 Evaluation pauses at an evaluation error, or at a backward branch (to guard
 against infinite loops).
-Press "Run" to resume live execution, or press
+Press “Run” to resume live execution, or press
 the &#x25b6;&#xfe0e; button (or the down arrow key) to step forward one operation
 at a time.
 
@@ -19,10 +22,10 @@ step at a time.
 The &#x25c0;&#xfe0e;&#x25c0;&#xfe0e; button rewinds execution
 to the beginning, clearing the stack.
 
-The "Location" and "Value" buttons at the top of the expression pane
+The “Location” and “Value” buttons at the top of the expression pane
 let you select the required result kind of the expression.
 
-The "Impl. push" toggle adds or removes the implicit
+The “Impl. push” toggle adds or removes the implicit
 `DW_OP_push_object_location` operation that is expected for
 certain DWARF attributes (e.g., `DW_AT_data_member_location` or
 `DW_AT_data_location`).
@@ -30,7 +33,7 @@ certain DWARF attributes (e.g., `DW_AT_data_member_location` or
 
 ## DWARF operations
 
-You do not need to type the "DW\_OP\_" prefix.
+You do not need to type the `DW_OP_` prefix.
 
 Supported operations:
 
@@ -88,10 +91,10 @@ Supported operations:
 - `lt` (*or* <)
 - `gt` (*or* >)
 - `ne` (*or* !=)
-- `skip`
-- `bra`
+- `skip` *LABEL*
+- `bra` *LABEL*
 
-Unimplemented operations:
+Unimplemented and unsupported operations:
 
 - `constx` *INDEX*
 - `addrx` *INDEX*
@@ -103,18 +106,17 @@ Unimplemented operations:
 - `regval_type` *REG* *TYPE*
 - `regval_bits` *NBITS*
 - `call_frame_cfa`
-- `call`
-- `call2`
-- `call4`
-- `call_ref`
-- `entry_value`
+- `call*` *REF*
+- `entry_value` *EXPR*
 
-Literals and constants can be entered alone without the "lit" opcode.
+Literals and constants can be entered alone without the “lit” opcode.
 All literal and constant operations simply push a value on the stack
 without regard to sign.
 
 For `const_type`, `convert`, `deref_type`, and `aspace_deref_type`,
-the type may be "int" or "float".
+the type may be “int” or “float”.
+
+For `implicit_pointer`, the *OFFSET* parameter must be 0.
 
 
 ## Evaluation context
@@ -123,8 +125,8 @@ The context includes two memory address spaces: 0 (the default) and 1.
 Addresses within each address space can range from 0 to 0x7ffffff.
 
 Registers can have arbitrary names.
-If a register name begins with "f", it is a floating-point register (64 bits);
-if the name begins with "v", it is a vector register (8 &times; 32 bits);
+If a register name begins with “f”, it is a floating-point register (64 bits);
+if the name begins with “v”, it is a vector register (8 &times; 32 bits);
 otherwise, it is a general register (32 bits).
 
 The thread pointer has the (arbitrary) address 0x7000 in address space 0.
@@ -139,10 +141,14 @@ This simulator currently supports only big-endian byte order.
 
 The following experimental operations are supported:
 
+- `form_implicit_pointer`
 - `overlay`
 - `bit_overlay`
 - `fetch_ptr`
 - `deref_bits` *SIZE*
+
+The `form_implicit_pointer` operation pops a location *LOC* from the stack
+and pushes a new implicit pointer location that refers to *LOC*.
 
 The overlay operations implement the proposal in Issue [251120.1][251120.1].
 
@@ -169,10 +175,10 @@ or when it refers to an undefined location.
 Implicit pointer locations test as not equal to 0.
 
 This simulator implements either of two composite models.
-The "Pieces model" button at the top of the stack pane
+The “Pieces model” button at the top of the stack pane
 selects the pieces model, as used for DWARF 5 composites and
 extended by the overlay proposal in Issue [251120.1][251120.1].
-The "Mappings model" button selects the mappings model
+The “Mappings model” button selects the mappings model
 as described in Issue [260422.1][260422.1].
 
 
@@ -185,15 +191,15 @@ consumer (debugger) operations:
 - `end`
 
 The `store` operation pops two items from the stack: a VALUE
-and a LOCATION. It then stores the value at that location,
+and a LOCATION. It then stores the value at the location,
 emulating the action of a debugger writing to the process
 context. This operation can be used to store to memory
 or a register.
 
 The `end` operation checks the top-of-stack item against
-the required result kind ("location" or "value"), converting
+the required result kind (“location” or “value”), converting
 if necessary and if possible.
-In the "mappings" composite model, the `end` operation
+In the “mappings” composite model, the `end` operation
 also will establish a default mapping if the result is
 a simple location.
 
