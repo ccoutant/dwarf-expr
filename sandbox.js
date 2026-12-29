@@ -474,32 +474,60 @@ class Context {
         return GR_WIDTH;
     }
 
-    mem_fetch(aspace, addr, bit_offset, nbits) {
+    mem_fetch_int(aspace, addr, bit_offset, nbits) {
         if (aspace < 0 || aspace >= this.aspaces.length)
             throw `address space ${aspace} not implemented`;
         let storage = this.aspaces[aspace];
-        return storage.fetch(addr, bit_offset, nbits);
+        return storage.fetch_int(addr, bit_offset, nbits);
     }
 
-    mem_store(aspace, addr, bit_offset, nbits, source) {
+    mem_fetch_float(aspace, addr, bit_offset, nbits) {
         if (aspace < 0 || aspace >= this.aspaces.length)
             throw `address space ${aspace} not implemented`;
         let storage = this.aspaces[aspace];
-        storage.store(addr, bit_offset, nbits, source);
+        return storage.fetch_float(addr, bit_offset, nbits);
     }
 
-    reg_fetch(reg, bit_offset, nbits) {
+    mem_store_int(aspace, addr, bit_offset, nbits, source) {
+        if (aspace < 0 || aspace >= this.aspaces.length)
+            throw `address space ${aspace} not implemented`;
+        let storage = this.aspaces[aspace];
+        storage.store_int(addr, bit_offset, nbits, source);
+    }
+
+    mem_store_float(aspace, addr, bit_offset, nbits, source) {
+        if (aspace < 0 || aspace >= this.aspaces.length)
+            throw `address space ${aspace} not implemented`;
+        let storage = this.aspaces[aspace];
+        storage.store_float(addr, bit_offset, nbits, source);
+    }
+
+    reg_fetch_int(reg, bit_offset, nbits) {
         if (!(reg in this.registers)) {
             this.registers[reg] = new_storage(reg, this.register_width(reg) / BITS_PER_BYTE, this.byte_order);
         }
-        return this.registers[reg].fetch(0, bit_offset, nbits);
+        return this.registers[reg].fetch_int(0, bit_offset, nbits);
     }
 
-    reg_store(reg, bit_offset, nbits, source) {
+    reg_fetch_float(reg, bit_offset, nbits) {
         if (!(reg in this.registers)) {
             this.registers[reg] = new_storage(reg, this.register_width(reg) / BITS_PER_BYTE, this.byte_order);
         }
-        this.registers[reg].store(0, bit_offset, nbits, source);
+        return this.registers[reg].fetch_float(0, bit_offset, nbits);
+    }
+
+    reg_store_int(reg, bit_offset, nbits, source) {
+        if (!(reg in this.registers)) {
+            this.registers[reg] = new_storage(reg, this.register_width(reg) / BITS_PER_BYTE, this.byte_order);
+        }
+        this.registers[reg].store_int(0, bit_offset, nbits, source);
+    }
+
+    reg_store_float(reg, bit_offset, nbits, source) {
+        if (!(reg in this.registers)) {
+            this.registers[reg] = new_storage(reg, this.register_width(reg) / BITS_PER_BYTE, this.byte_order);
+        }
+        this.registers[reg].store_float(0, bit_offset, nbits, source);
     }
 
     mem_dump() {
@@ -616,9 +644,23 @@ class BigEndianStorage extends Storage {
         super(name, size);
     }
 
-    fetch(byte_offset, bit_offset, nbits) {
+    fetch_int(byte_offset, bit_offset, nbits) {
         if (nbits > 4 * BITS_PER_BYTE)
             throw "integers larger than 32 bits not supported";
+        return this.fetch(byte_offset, bit_offset, nbits).getUint32(4);
+    }
+
+    fetch_float(byte_offset, bit_offset, nbits) {
+        let dview = this.fetch(byte_offset, bit_offset, nbits);
+        if (nbits == 32)
+            return dview.getFloat32(4);
+        else if (nbits == 64)
+            return dview.getFloat64(0);
+        else
+            throw "floats must be 32 or 64 bits";
+    }
+
+    fetch(byte_offset, bit_offset, nbits) {
         if (byte_offset < 0 || bit_offset < 0)
             throw "storage offset cannot be negative";
 
@@ -627,8 +669,8 @@ class BigEndianStorage extends Storage {
             bit_offset = bit_offset % BITS_PER_BYTE;
         }
 
-        let dview = new DataView(new ArrayBuffer(4));
-        let dview_offset = 4 - Math.floor((nbits + 7) / BITS_PER_BYTE);
+        let dview = new DataView(new ArrayBuffer(8));
+        let dview_offset = 8 - Math.floor((nbits + 7) / BITS_PER_BYTE);
 
         let sview = new ViewStorageWrapper(this);
         let bitstream = new BigEndianBitStream(sview, byte_offset, bit_offset);
@@ -650,12 +692,29 @@ class BigEndianStorage extends Storage {
             dview_offset += 1;
             nbits -= BITS_PER_BYTE;
         }
-        return dview.getUint32(0);
+        return dview;
     }
 
-    store(byte_offset, bit_offset, nbits, source) {
+    store_int(byte_offset, bit_offset, nbits, source) {
         if (nbits > 4 * BITS_PER_BYTE)
             throw "integers larger than 32 bits not supported";
+        let sview = new DataView(new ArrayBuffer(8));
+        sview.setUint32(4, source);
+        this.store(byte_offset, bit_offset, nbits, sview);
+    }
+
+    store_float(byte_offset, bit_offset, nbits, source) {
+        let sview = new DataView(new ArrayBuffer(8));
+        if (nbits == 32)
+            sview.setFloat32(4, source);
+        else if (nbits == 64)
+            sview.setFloat64(0, source);
+        else
+            throw "floats must be 32 or 64 bits";
+        this.store(byte_offset, bit_offset, nbits, sview);
+    }
+
+    store(byte_offset, bit_offset, nbits, sview) {
         if (byte_offset < 0 || bit_offset < 0)
             throw "storage offset cannot be negative";
 
@@ -665,11 +724,9 @@ class BigEndianStorage extends Storage {
         }
 
         // Put the source value into a byte array.
-        let sview = new DataView(new ArrayBuffer(8));
-        sview.setUint32(0, source);
-        let sview_offset = 4 - Math.floor((nbits + 7) / BITS_PER_BYTE);
+        let sview_offset = 8 - Math.floor((nbits + 7) / BITS_PER_BYTE);
 
-        let bitstream = new BigEndianBitStream(sview, 0, 32 - nbits);
+        let bitstream = new BigEndianBitStream(sview, 0, 64 - nbits);
 
         let dview = new ViewStorageWrapper(this);
         let dview_offset = byte_offset;

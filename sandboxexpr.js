@@ -120,7 +120,7 @@ const dwarf_operations = {
     "call4":                    [ FLOWOP, "l", "call" ],
     "call_ref":                 [ FLOWOP, "l", "call" ],
     "entry_value":              [ UNIMPOP, "e" ],
-    "store":                    [ SIMOP, "i" ],
+    "store":                    [ SIMOP, "it" ],
     "end":                      [ SIMOP, "" ],
     "pmodel":                   [ LIVEOP, "" ],
     "mmodel":                   [ LIVEOP, "" ],
@@ -237,6 +237,8 @@ function parse_dwarf_opcode(op) {
     let parm_types = op_tuple[1];
     let parms = [];
     for (let i = 0; i < parm_types.length; i++) {
+        if (tokens.length < 1 && parm_types[i] == "t")
+            tokens.push("int");
         if (tokens.length < 1)
             throw `Opcode ${opcode} requires ${pluralize(parm_types.length, "parameter")}`;
         let parmstr = tokens.shift();
@@ -586,7 +588,7 @@ class ConvertOperation extends Operation {
             throw `${this.opcode}: top of stack is not a value`;
         switch (this.opcode) {
             case "convert":
-                a.type = parms[0];
+                a.type = this.parms[0];
                 break;
             case "reinterpret":
                 throw `${this.opcode}: unimplemented`
@@ -632,7 +634,7 @@ class LocationOperation extends Operation {
                 stack.push(addr);
                 break;
             case "breg":
-                addr = new MemoryLocation(0, context.reg_fetch(parms[0], 0, GR_WIDTH));
+                addr = new MemoryLocation(0, context.reg_fetch_int(parms[0], 0, GR_WIDTH));
                 addr.add_offset(parms[0]);
                 stack.push(addr);
                 break;
@@ -640,7 +642,7 @@ class LocationOperation extends Operation {
                 aspace = stack.pop();
                 if (aspace.elemkind != "value")
                     throw `${this.opcode}: stack operand must be an integer value`;
-                addr = new MemoryLocation(aspace, context.reg_fetch(parms[0], 0, GR_WIDTH));
+                addr = new MemoryLocation(aspace, context.reg_fetch_int(parms[0], 0, GR_WIDTH));
                 addr.add_offset(parms[0]);
                 stack.push(addr);
                 break;
@@ -783,7 +785,12 @@ class DerefOperation extends Operation {
                 loc = stack.pop();
                 if (loc.elemkind != "location")
                     throw `${this.opcode}: top of stack must be a location`;
-                val = loc.fetch_int(this.parms[0]);
+                if (this.parms[1] == "int")
+                    val = loc.fetch_int(this.parms[0] * BITS_PER_BYTE);
+                else if (this.parms[1] == "float")
+                    val = loc.fetch_float(this.parms[0] * BITS_PER_BYTE);
+                else
+                    throw `${this.opcode}: unsupported type ${this.parms[1]}`;
                 stack.push(new StackValue(val, this.parms[1]));
                 break;
             case "aspace_deref":
@@ -837,7 +844,7 @@ class RegvalOperation extends Operation {
                     rname = "f" + (reg.value - 32);
                 else
                     rname = "v" + (reg.value - 64);
-                val = context.reg_fetch(rname, bitoff.value, this.parms[0]);
+                val = context.reg_fetch_int(rname, bitoff.value, this.parms[0]);
                 stack.push(new StackValue(val, "int"));
                 break;
         }
@@ -911,7 +918,10 @@ class SimOperation extends Operation {
                     throw `${this.opcode}: top of stack must be a value`;
                 if (loc.elemkind != "location")
                     throw `${this.opcode}: second item on stack must be a location`;
-                loc.store_int(this.parms[0] * BITS_PER_BYTE, val.value);
+                if (this.parms[1] == "int")
+                    loc.store_int(this.parms[0] * BITS_PER_BYTE, val.value);
+                else if (this.parms[1] == "float")
+                    loc.store_float(this.parms[0] * BITS_PER_BYTE, val.value);
                 break;
             case "end":
                 loc = stack.elem(0);

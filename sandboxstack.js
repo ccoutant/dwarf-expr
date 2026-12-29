@@ -106,7 +106,15 @@ class SimpleLocation extends StackElement {
         throw `dereference not implemented for this kind of location`;
     }
 
+    fetch_float(nbits) {
+        throw `dereference not implemented for this kind of location`;
+    }
+
     store_int(nbits, val) {
+        throw `store not implemented for this kind of location`;
+    }
+
+    store_float(nbits, val) {
         throw `store not implemented for this kind of location`;
     }
 
@@ -131,17 +139,26 @@ class MemoryLocation extends SimpleLocation {
     }
 
     fetch_loc() {
-        let addr = context.mem_fetch(this.aspace, this.byte_offset, this.bit_offset, GR_WIDTH);
+        let addr = context.mem_fetch_int(this.aspace, this.byte_offset, this.bit_offset, GR_WIDTH);
         return new MemoryLocation(0, addr);
     }
 
     fetch_int(nbits) {
-        let val = context.mem_fetch(this.aspace, this.byte_offset, this.bit_offset, nbits);
+        let val = context.mem_fetch_int(this.aspace, this.byte_offset, this.bit_offset, nbits);
+        return val;
+    }
+
+    fetch_float(nbits) {
+        let val = context.mem_fetch_float(this.aspace, this.byte_offset, this.bit_offset, nbits);
         return val;
     }
 
     store_int(nbits, val) {
-        context.mem_store(this.aspace, this.byte_offset, this.bit_offset, nbits, val);
+        context.mem_store_int(this.aspace, this.byte_offset, this.bit_offset, nbits, val);
+    }
+
+    store_float(nbits, val) {
+        context.mem_store_float(this.aspace, this.byte_offset, this.bit_offset, nbits, val);
     }
 
     display() {
@@ -172,19 +189,30 @@ class RegisterLocation extends SimpleLocation {
 
     fetch_loc() {
         let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
-        let addr = context.reg_fetch(this.reg, bit_offset, GR_WIDTH);
+        let addr = context.reg_fetch_int(this.reg, bit_offset, GR_WIDTH);
         return new MemoryLocation(0, addr);
     }
 
     fetch_int(nbits) {
         let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
-        let val = context.reg_fetch(this.reg, bit_offset, nbits);
+        let val = context.reg_fetch_int(this.reg, bit_offset, nbits);
+        return val;
+    }
+
+    fetch_float(nbits) {
+        let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
+        let val = context.reg_fetch_float(this.reg, bit_offset, nbits);
         return val;
     }
 
     store_int(nbits, val) {
         let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
-        context.reg_store(this.reg, bit_offset, nbits, val);
+        context.reg_store_int(this.reg, bit_offset, nbits, val);
+    }
+
+    store_float(nbits, val) {
+        let bit_offset = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
+        context.reg_store_float(this.reg, bit_offset, nbits, val);
     }
 
     display() {
