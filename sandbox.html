@@ -126,7 +126,7 @@ certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
 
 <p>Supported operations:</p>
 
-<ul class="twocol">
+<ul>
 <li><code>dup</code></li>
 <li><code>drop</code></li>
 <li><code>pick</code></li>
@@ -158,6 +158,10 @@ certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
 <li><code>regx</code> <em>N</em></li>
 <li><code>addr</code> <em>ADDR</em></li>
 <li><code>mem</code></li>
+<li><code>fbreg</code> <em>OFFSET</em></li>
+<li><code>breg*</code> <em>OFFSET</em></li>
+<li><code>bregx</code> <em>REG</em> <em>OFFSET</em></li>
+<li><code>aspace_bregx</code> <em>REG</em> <em>OFFSET</em></li>
 <li><code>implicit_value</code> <em>VAL</em></li>
 <li><code>stack_value</code></li>
 <li><code>implicit_pointer</code> <em>REF</em> <em>OFFSET</em></li>
@@ -172,6 +176,7 @@ certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
 <li><code>aspace_deref</code></li>
 <li><code>aspace_deref_size</code> <em>SIZE</em></li>
 <li><code>aspace_deref_type</code> <em>SIZE</em> <em>TYPE</em></li>
+<li><code>regval_bits</code> <em>NBITS</em></li>
 <li><code>push_object_location</code></li>
 <li><code>form_tls_location</code></li>
 <li><code>push_lane</code></li>
@@ -187,16 +192,11 @@ certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
 
 <p>Unimplemented and unsupported operations:</p>
 
-<ul class="twocol">
+<ul>
 <li><code>constx</code> <em>INDEX</em></li>
 <li><code>addrx</code> <em>INDEX</em></li>
 <li><code>reinterpret</code> <em>TYPE</em></li>
-<li><code>fbreg</code> <em>OFFSET</em></li>
-<li><code>breg*</code> <em>OFFSET</em></li>
-<li><code>bregx</code> <em>REG</em> <em>OFFSET</em></li>
-<li><code>aspace_bregx</code> <em>REG</em> <em>OFFSET</em></li>
 <li><code>regval_type</code> <em>REG</em> <em>TYPE</em></li>
-<li><code>regval_bits</code> <em>NBITS</em></li>
 <li><code>call_frame_cfa</code></li>
 <li><code>call*</code> <em>REF</em></li>
 <li><code>entry_value</code> <em>EXPR</em></li>
@@ -210,6 +210,10 @@ without regard to sign.</p>
 the type may be “int” or “float”.</p>
 
 <p>For <code>implicit_pointer</code>, the <em>OFFSET</em> parameter must be 0.</p>
+
+<p>For <code>regval_bits</code>, register numbers 0–31 map to “r0”–“r31”,
+register numbers 32–63 map to “f0”–“f31”,
+and register numbers 64–95 map to “v0”–“v31”.</p>
 
 <h2>Evaluation context</h2>
 

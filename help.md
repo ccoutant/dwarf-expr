@@ -68,6 +68,10 @@ Supported operations:
 - `regx` *N*
 - `addr` *ADDR*
 - `mem`
+- `fbreg` *OFFSET*
+- `breg*` *OFFSET*
+- `bregx` *REG* *OFFSET*
+- `aspace_bregx` *REG* *OFFSET*
 - `implicit_value` *VAL*
 - `stack_value`
 - `implicit_pointer` *REF* *OFFSET*
@@ -82,6 +86,7 @@ Supported operations:
 - `aspace_deref`
 - `aspace_deref_size` *SIZE*
 - `aspace_deref_type` *SIZE* *TYPE*
+- `regval_bits` *NBITS*
 - `push_object_location`
 - `form_tls_location`
 - `push_lane`
@@ -99,12 +104,7 @@ Unimplemented and unsupported operations:
 - `constx` *INDEX*
 - `addrx` *INDEX*
 - `reinterpret` *TYPE*
-- `fbreg` *OFFSET*
-- `breg*` *OFFSET*
-- `bregx` *REG* *OFFSET*
-- `aspace_bregx` *REG* *OFFSET*
 - `regval_type` *REG* *TYPE*
-- `regval_bits` *NBITS*
 - `call_frame_cfa`
 - `call*` *REF*
 - `entry_value` *EXPR*
@@ -117,6 +117,10 @@ For `const_type`, `convert`, `deref_type`, and `aspace_deref_type`,
 the type may be “int” or “float”.
 
 For `implicit_pointer`, the *OFFSET* parameter must be 0.
+
+For `regval_bits`, register numbers 0–31 map to “r0”–“r31”,
+register numbers 32–63 map to “f0”–“f31”,
+and register numbers 64–95 map to “v0”–“v31”.
 
 
 ## Evaluation context

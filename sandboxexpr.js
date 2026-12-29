@@ -102,7 +102,7 @@ const dwarf_operations = {
     "aspace_deref_size":        [ DEREFOP, "i" ],
     "aspace_deref_type":        [ DEREFOP, "it" ],
     "regval_type":              [ REGVALOP, "rt" ],
-    "regval_bits":              [ REGVALOP, "r" ],
+    "regval_bits":              [ REGVALOP, "i" ],
     "push_object_location":     [ CONTEXTOP, "" ],
     "form_tls_location":        [ CONTEXTOP, "" ],
     "call_frame_cfa":           [ CONTEXTOP, "" ],
@@ -131,9 +131,13 @@ const dwarf_operations = {
 
 const dwarf_operation_rewrites = [
     [ /(\d+)/, "lit" ],
+    [ /(0x[0-9a-f]+)/, "lit" ],
     [ /([0-9]+\.[0-9e+-]*)/, "const_type", "float" ],
     [ /lit(\d+)/, "lit" ],
     [ /reg(\d+)/, "reg" ],
+    [ /(r\d+)/, "reg" ],
+    [ /(f\d+)/, "reg" ],
+    [ /(v\d+)/, "reg" ],
     [ /breg(\d+)/, "breg" ]
 ];
 
@@ -623,9 +627,23 @@ class LocationOperation extends Operation {
                 stack.push(new MemoryLocation(aspace.value, addr.value));
                 break;
             case "fbreg":
+                addr = new MemoryLocation(0, context.current_frame_base);
+                addr.add_offset(parms[0]);
+                stack.push(addr);
+                break;
             case "breg":
+                addr = new MemoryLocation(0, context.reg_fetch(parms[0], 0, GR_WIDTH));
+                addr.add_offset(parms[0]);
+                stack.push(addr);
+                break;
             case "aspace_breg":
-                throw `${this.opcode}: unimplemented`;
+                aspace = stack.pop();
+                if (aspace.elemkind != "value")
+                    throw `${this.opcode}: stack operand must be an integer value`;
+                addr = new MemoryLocation(aspace, context.reg_fetch(parms[0], 0, GR_WIDTH));
+                addr.add_offset(parms[0]);
+                stack.push(addr);
+                break;
         }
     }
 }
@@ -804,10 +822,24 @@ class RegvalOperation extends Operation {
     }
 
     eval(stack) {
+        let bitoff, reg, rname, val;
         switch (this.opcode) {
             case "regval_type":
-            case "regval_bits":
                 throw `${this.opcode}: unimplemented`
+            case "regval_bits":
+                bitoff = stack.pop();
+                reg = stack.pop();
+                if (bitoff.elemkind != "value" || reg.elemkind != "value")
+                    throw `${this.opcode}: stack operands must be integer values`;
+                if (reg.value < 32)
+                    rname = "r" + reg.value;
+                else if (reg.value < 64)
+                    rname = "f" + (reg.value - 32);
+                else
+                    rname = "v" + (reg.value - 64);
+                val = context.reg_fetch(rname, bitoff.value, this.parms[0]);
+                stack.push(new StackValue(val, "int"));
+                break;
         }
     }
 }

@@ -168,6 +168,12 @@ class Controller {
         helpbox.addEventListener("click", (e) => {
             e.preventDefault();
         });
+        let uls = helpbox.getElementsByTagName("ul");
+        for (let i = 0; i < uls.length; i++) {
+            let ul = uls.item(i);
+            if (ul.children.length > 5)
+                ul.classList.add("twocol");
+        }
 
         // Set up the Context button.
         let context_button = document.getElementById("contextbutton");
