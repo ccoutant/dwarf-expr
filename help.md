@@ -1,0 +1,202 @@
+## How to use the DWARF expression simulator
+
+Type DWARF expression operations in the input line and press return.
+Enter inline parameters after the opcode, separated by spaces.
+The expression is evaluated live, as you type it, when the "Run" button is on.
+
+Multiple operations, separated by semicolons, can be entered on one line.
+All text after a "#" up to the next semicolon or end of line, is treated as a comment.
+
+Evaluation pauses at an evaluation error, or at a backward branch (to guard
+against infinite loops).
+Press "Run" to resume live execution, or press
+the &#x25b6;&#xfe0e; button (or the down arrow key) to step forward one operation
+at a time.
+
+The &#x25c0;&#xfe0e; button (or the up arrow key) reverses execution one
+step at a time.
+
+The &#x25c0;&#xfe0e;&#x25c0;&#xfe0e; button rewinds execution
+to the beginning, clearing the stack.
+
+The "Location" and "Value" buttons at the top of the expression pane
+let you select the required result kind of the expression.
+
+The "Impl. push" toggle adds or removes the implicit
+`DW_OP_push_object_location` operation that is expected for
+certain DWARF attributes (e.g., `DW_AT_data_member_location` or
+`DW_AT_data_location`).
+
+
+## DWARF operations
+
+You do not need to type the "DW\_OP\_" prefix.
+
+Supported operations:
+
+- `dup`
+- `drop`
+- `pick`
+- `over`
+- `swap`
+- `rot`
+- `nop`
+- `lit<n>` (*or* `lit` *VAL*)
+- `const*` *VAL*
+- `abs`
+- `neg`
+- `not`
+- `plus_uconst` *B*
+- `plus` (*or* +)
+- `minus` (*or* &minus;)
+- `mul` (*or* \*)
+- `div` (*or* /)
+- `mod_trunc`
+- `mod_floor` (*or* %)
+- `and` (*or* &)
+- `or` (*or* |)
+- `shl`
+- `shr`
+- `shra`
+- `xor`
+- `convert` *TYPE*
+- `undefined` (*or* `undef`)
+- `reg`*N* (*or* `reg` *N*)
+- `regx` *N*
+- `addr` *ADDR*
+- `mem`
+- `implicit_value` *VAL*
+- `stack_value`
+- `implicit_pointer` *REF* *OFFSET*
+- `composite`
+- `piece` *SIZE*
+- `bit_piece` *SIZE* *OFFSET*
+- `offset`
+- `bit_offset`
+- `deref`
+- `deref_size` *SIZE*
+- `deref_type` *SIZE* *TYPE*
+- `aspace_deref`
+- `aspace_deref_size` *SIZE*
+- `aspace_deref_type` *SIZE* *TYPE*
+- `push_object_location`
+- `form_tls_location`
+- `push_lane`
+- `le` (*or* <=)
+- `ge` (*or* >=)
+- `eq` (*or* =)
+- `lt` (*or* <)
+- `gt` (*or* >)
+- `ne` (*or* !=)
+- `skip`
+- `bra`
+
+Unimplemented operations:
+
+- `constx` *INDEX*
+- `addrx` *INDEX*
+- `reinterpret` *TYPE*
+- `fbreg` *OFFSET*
+- `breg*` *OFFSET*
+- `bregx` *REG* *OFFSET*
+- `aspace_bregx` *REG* *OFFSET*
+- `regval_type` *REG* *TYPE*
+- `regval_bits` *NBITS*
+- `call_frame_cfa`
+- `call`
+- `call2`
+- `call4`
+- `call_ref`
+- `entry_value`
+
+Literals and constants can be entered alone without the "lit" opcode.
+All literal and constant operations simply push a value on the stack
+without regard to sign.
+
+For `const_type`, `convert`, `deref_type`, and `aspace_deref_type`,
+the type may be "int" or "float".
+
+
+## Evaluation context
+
+The context includes two memory address spaces: 0 (the default) and 1.
+Addresses within each address space can range from 0 to 0x7ffffff.
+
+Registers can have arbitrary names.
+If a register name begins with "f", it is a floating-point register (64 bits);
+if the name begins with "v", it is a vector register (8 &times; 32 bits);
+otherwise, it is a general register (32 bits).
+
+The thread pointer has the (arbitrary) address 0x7000 in address space 0.
+TLS locations are formed by adding the TLS offset to the thread pointer.
+
+The current frame base has the (arbitrary) address 0x8000 in address space 0.
+
+This simulator currently supports only big-endian byte order.
+
+
+## Experimental extensions
+
+The following experimental operations are supported:
+
+- `overlay`
+- `bit_overlay`
+- `fetch_ptr`
+- `deref_bits` *SIZE*
+
+The overlay operations implement the proposal in Issue [251120.1][251120.1].
+
+The `deref` operation pushes a location,
+and `fetch_ptr` is accepted as an alias.
+When the location being dereferenced is a memory, register,
+or implicit value location, the fetched bytes are treated
+as a pointer to the default address space in memory.
+When the location is an implicit pointer location,
+the location referenced by the implicit pointer is pushed.
+
+The `deref_bits` operation works like `deref_size`,
+with the *SIZE* operand in bits.
+
+The `plus` operation accepts *LOC + OFFSET*, and is equivalent to `offset`.
+The `minus` operation accepts *LOC &minus; OFFSET*.
+
+For expressions for the `DW_AT_allocated` attribute,
+which typically test a dereferenced pointer against `NULL`,
+the `eq` and `ne` operations accept *LOC op 0*.
+A location tests as equal to 0 when it refers
+to the default address space with an offset of 0,
+or when it refers to an undefined location.
+Implicit pointer locations test as not equal to 0.
+
+This simulator implements either of two composite models.
+The "Pieces model" button at the top of the stack pane
+selects the pieces model, as used for DWARF 5 composites and
+extended by the overlay proposal in Issue [251120.1][251120.1].
+The "Mappings model" button selects the mappings model
+as described in Issue [260422.1][260422.1].
+
+
+## Extended operations for the simulator
+
+The following operations are provided to simulate typical
+consumer (debugger) operations:
+
+- `store` *SIZE*
+- `end`
+
+The `store` operation pops two items from the stack: a VALUE
+and a LOCATION. It then stores the value at that location,
+emulating the action of a debugger writing to the process
+context. This operation can be used to store to memory
+or a register.
+
+The `end` operation checks the top-of-stack item against
+the required result kind ("location" or "value"), converting
+if necessary and if possible.
+In the "mappings" composite model, the `end` operation
+also will establish a default mapping if the result is
+a simple location.
+
+
+[251120.1]: https://dwarfstd.org/issues/251120.1.html
+[260422.1]: https://dwarfstd.org/issues/260422.1.html

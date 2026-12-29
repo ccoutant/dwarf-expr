@@ -453,6 +453,7 @@ class BinaryOperation extends Operation {
         let a = stack.pop();
         let b = stack.pop();
         let r = b.clone();
+        let v;
         if (b.elemkind == "location") {
             switch (this.opcode) {
                 case "minus":
@@ -470,6 +471,18 @@ class BinaryOperation extends Operation {
                     if (a.elemkind != "value" || a.type != "int")
                         throw `${this.opcode}: second operand must be an integer`;
                     r.add_bit_offset(a.value);
+                    break;
+                case "eq":
+                    if (a.elemkind != "value" || a.type != "int" || a.value != 0)
+                        throw `${this.opcode}: second operand must be 0`;
+                    v = (b.is_null()) ? 1 : 0;
+                    r = new StackValue(v, "int");
+                    break;
+                case "ne":
+                    if (a.elemkind != "value" || a.type != "int" || a.value != 0)
+                        throw `${this.opcode}: second operand must be 0`;
+                    v = (b.is_null()) ? 0 : 1;
+                    r = new StackValue(v, "int");
                     break;
                 default:
                     throw `${this.opcode}: stack operands must be values`;
@@ -564,11 +577,17 @@ class ConvertOperation extends Operation {
     }
 
     eval(stack) {
+        let a = stack.pop().clone();
+        if (a.elemkind != "value")
+            throw `${this.opcode}: top of stack is not a value`;
         switch (this.opcode) {
             case "convert":
+                a.type = parms[0];
+                break;
             case "reinterpret":
                 throw `${this.opcode}: unimplemented`
         }
+        stack.push(a);
     }
 }
 
@@ -1045,6 +1064,9 @@ class Expr {
 
     // Edit the previous operation.
     edit_prev_op(stack) {
+        if (this.expression.length == 0)
+            return null;
+
         // We can't edit the implicit push.
         if (this.implicit_push && this.expression.length == 1) {
             controller.show_note("Can't edit implicit operation.");

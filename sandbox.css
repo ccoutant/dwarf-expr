@@ -22,6 +22,7 @@ body {
     width: min(calc(100vw - 20px), 60em);
     margin: 0 auto;
     padding: 10px;
+    position: relative;
 }
 h1 {
     font-size: 150%;
@@ -152,13 +153,68 @@ h2 {
     width: auto;
     margin: 0.5em;
 }
+.popup {
+    display: none;
+    width: 90%;
+    height: 90%;
+    border: 1px solid black;
+    background-color: white;
+    box-shadow: 4px 4px #b0b0b0;
+    margin: 0;
+    padding: 20px;
+    position: absolute;
+    top: 5%;
+    left: 5%;
+}
+.popup.show {
+    display: block;
+}
+.popup .dismiss {
+    font-size: 150%;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    cursor: pointer;
+}
+.popupcontents {
+    width: 100%;
+    height: 100%;
+    overflow: scroll;
+}
+#context {
+}
+#help {
+    --width: min(40em, 90%);
+    width: var(--width);
+    height: calc(100% - 5em);
+    top: 3.5em;
+    left: calc(50% - var(--width) / 2);
+}
+#help ul {
+    list-style: none;
+    margin-left: 2em;
+    padding-left: 0;
+}
+#help ul.twocol {
+    columns: 2;
+}
+.popup h2 {
+    margin: 1em 0 1em;
+}
+.popup h2:first-child {
+    margin-top: 0;
+}
+.popup p {
+    margin: 0.5em 0;
+}
 .consolecontainer {
     width: 100%;
     height: 4em;
     margin: 10px auto;
     text-align: center;
 }
-.consolecontainer button {
+.consolecontainer button,
+.footer button {
     min-width: 3em;
     line-height: 1.2;
     margin: 0 5px;

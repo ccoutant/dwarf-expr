@@ -20,10 +20,11 @@ var context;
 // Class Controller handles the input box and top-level logic.
 
 class Controller {
-    constructor(inputbox, eview, sview) {
+    constructor(inputbox, eview, sview, cview) {
         this.inputbox = inputbox;
         this.eview = eview;
         this.sview = sview;
+        this.cview = cview;
         this.error_p = document.getElementById("error");
         this.note_p = document.getElementById("note");
         this.run_button = document.getElementById("runbutton");
@@ -34,7 +35,7 @@ class Controller {
         this.mmodel_button = document.getElementById("mmodel");
         this.permalink = document.getElementById("permalink");
 
-        context = new Context();
+        context = new Context(cview);
         this.expr = new Expr(eview);
         this.stack = new Stack(sview);
         this.control_key_pressed = false;
@@ -79,22 +80,27 @@ class Controller {
                 controller.control_key_pressed = false;
             }
         });
+        document.addEventListener("keydown", (e) => {
+            if (e.key == "Escape") {
+                controller.hide_popups();
+            }
+        });
 
         // Set up the expression class radio buttons.
         this.locexpr_button.addEventListener("click", () => {
-            if (this.locexpr_button.checked)
+            if (controller.locexpr_button.checked)
                 context.set_expr_class("loc");
             controller.update_permalink();
         });
         this.valexpr_button.addEventListener("click", () => {
-            if (this.valexpr_button.checked)
+            if (controller.valexpr_button.checked)
                 context.set_expr_class("val");
             controller.update_permalink();
         });
 
         // Set up the implicit push checkbox.
         this.implpush_button.addEventListener("change", () => {
-            if (this.implpush_button.checked)
+            if (controller.implpush_button.checked)
                 controller.add_implicit_push();
             else
                 controller.remove_implicit_push();
@@ -103,12 +109,12 @@ class Controller {
 
         // Set up the composite model radio buttons.
         this.pmodel_button.addEventListener("click", () => {
-            if (this.pmodel_button.checked)
+            if (controller.pmodel_button.checked)
                 context.set_composite_model("p");
             controller.update_permalink();
         });
         this.mmodel_button.addEventListener("click", () => {
-            if (this.mmodel_button.checked)
+            if (controller.mmodel_button.checked)
                 context.set_composite_model("m");
             controller.update_permalink();
         });
@@ -127,7 +133,7 @@ class Controller {
         let rewind_button = document.getElementById("rewindbutton");
         rewind_button.addEventListener("click", () => {
             controller.rewind();
-            if (!this.small_screen)
+            if (!controller.small_screen)
                 inputbox.focus();
         });
 
@@ -135,7 +141,7 @@ class Controller {
         let back_button = document.getElementById("backbutton");
         back_button.addEventListener("click", () => {
             controller.step_backward();
-            if (!this.small_screen)
+            if (!controller.small_screen)
                 inputbox.focus();
         });
 
@@ -143,22 +149,51 @@ class Controller {
         let fwd_button = document.getElementById("fwdbutton");
         fwd_button.addEventListener("click", () => {
             controller.step_forward();
-            if (!this.small_screen)
+            if (!controller.small_screen)
                 inputbox.focus();
         });
 
         // Set up the Clear button.
         let clear_button = document.getElementById("clearbutton");
-        let expr = this.expr;
-        let stack = this.stack;
         clear_button.addEventListener("click", () => {
-            this.clear();
+            controller.clear();
         });
+
+        // Set up the Help button.
+        let help_button = document.getElementById("helpbutton");
+        help_button.addEventListener("click", () => {
+            controller.help();
+        });
+        let helpbox = document.getElementById("help");
+        helpbox.addEventListener("click", (e) => {
+            e.preventDefault();
+        });
+
+        // Set up the Context button.
+        let context_button = document.getElementById("contextbutton");
+        context_button.addEventListener("click", () => {
+            controller.cview.show();
+        });
+        let contextbox = document.getElementById("contextbox");
+        contextbox.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        // Set up dismiss controls for popups.
+        let dismissboxes = document.getElementsByClassName("dismiss");
+        for (let i = 0; i < dismissboxes.length; i++) {
+            let box = dismissboxes.item(i);
+            box.addEventListener("click", () => {
+                controller.hide_popups();
+            });
+        }
 
         // Capture clicks anywhere in the evaluation area.
         let container = document.getElementsByClassName("exprstackcontainer").item(0);
         container.addEventListener("click", () => {
-            if (!this.small_screen)
+            controller.hide_popups();
+            if (!controller.small_screen)
                 inputbox.focus();
         });
 
@@ -350,6 +385,20 @@ class Controller {
         }
     }
 
+    // Show help box.
+    help() {
+        let helpbox = document.getElementById("help");
+        helpbox.classList.add("show");
+    }
+
+    hide_popups() {
+        let helpbox = document.getElementById("help");
+        helpbox.classList.remove("show");
+        this.cview.hide();
+        if (!this.small_screen)
+            this.inputbox.focus();
+    }
+
     // Display any errors during parsing and evaluation.
     show_error(err) {
         this.error_p.innerHTML = err;
@@ -387,7 +436,8 @@ const THREAD_POINTER = 0x7000;          // Arbitrary value of the thread pointer
 const FRAME_BASE = 0x8000;              // Arbitrary value of the frame base
 
 class Context {
-    constructor() {
+    constructor(cview) {
+        this.cview = cview;
         this.expr_class = "loc";        // locexpr or valexpr?
         this.composite_model = "p";     // pieces model or mappings model
         this.current_object_location = null;
@@ -445,6 +495,59 @@ class Context {
         }
         this.registers[reg].store(0, bit_offset, nbits, source);
     }
+
+    mem_dump() {
+        let txt = "";
+        for (let i = 0; i < this.aspaces.length; i++) {
+            if (i > 0)
+                txt += "\n";
+            txt += "[" + this.aspaces[i].name + "]:\n";
+            txt += this.aspaces[i].mem_dump();
+        }
+        return txt;
+    }
+
+    reg_dump() {
+        let regs = Object.keys(this.registers).sort();
+        let txt = "";
+        regs.forEach((reg) => {
+            txt += this.registers[reg].reg_dump() + "\n";
+        });
+        return txt;
+    }
+}
+
+class ContextView {
+    constructor(cdiv) {
+        this.cdiv = cdiv;
+    }
+
+    render() {
+        let contentsdiv = this.cdiv.getElementsByClassName("popupcontents").item(0);
+        while (contentsdiv.firstChild !== null)
+            contentsdiv.removeChild(contentsdiv.firstChild);
+        let h2 = document.createElement("h2");
+        h2.appendChild(document.createTextNode("Registers"));
+        contentsdiv.appendChild(h2);
+        let pre = document.createElement("pre");
+        pre.appendChild(document.createTextNode(context.reg_dump()));
+        contentsdiv.appendChild(pre);
+        h2 = document.createElement("h2");
+        h2.appendChild(document.createTextNode("Memory"));
+        contentsdiv.appendChild(h2);
+        pre = document.createElement("pre");
+        pre.appendChild(document.createTextNode(context.mem_dump()));
+        contentsdiv.appendChild(pre);
+    }
+
+    show() {
+        this.render();
+        this.cdiv.classList.add("show");
+    }
+
+    hide() {
+        this.cdiv.classList.remove("show");
+    }
 }
 
 function new_storage(name, size, endian) {
@@ -458,41 +561,47 @@ class Storage {
     constructor(name, size) {
         this.name = name;
         this.size = size;
+        this.cache_line_size = Math.min(size, CACHE_LINE_SIZE);
         this.storage = { };
     }
 
     get_cache_line(cache_line_index) {
         if (!(cache_line_index in this.storage)) {
-            this.storage[cache_line_index] = new ArrayBuffer(CACHE_LINE_SIZE);
+            this.storage[cache_line_index] = new ArrayBuffer(this.cache_line_size);
         }
         return this.storage[cache_line_index];
     }
 
-    dump() {
+    reg_dump() {
+        let view = new DataView(this.get_cache_line(0), 0);
+        return this.name.padEnd(8) + ": " + this.dump_line(view);
+    }
+
+    mem_dump() {
         let txt = "";
-        let lines = keys(this.storage).sort();
+        let lines = Object.keys(this.storage).sort();
         let last = -1;
         for (let i = 0; i < lines.length; i++) {
             let index = lines[i];
-            let line = this.storage[index];
+            let addr = index * CACHE_LINE_SIZE;
+            let lineview = new DataView(this.storage[index], 0);
             if (last >= 0 && last + 1 < index)
                 txt += "...\n";
-            for (let off = 0; off < CACHE_LINE_SIZE; off += 32) {
-                txt += this.dump_line(index * CACHE_LINE_SIZE + off, new DataView(line, off));
-            }
+            txt += addr.toString(16).padStart(8, "0") + ": ";
+            txt += this.dump_line(lineview) + "\n";
             last = index;
         }
         return txt;
     }
 
-    dump_line(addr, view) {
-        let txt = addr.toString(16).padStart(8, "0") + ":";
+    dump_line(view) {
+        let txt = "";
         for (let i = 0; i < view.byteLength; i++) {
             if (i % 4 == 0)
                 txt += " ";
             txt += view.getUint8(i).toString(16).padStart(2, "0");
         }
-        return txt + "\n"
+        return txt;
     }
 }
 

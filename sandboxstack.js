@@ -68,6 +68,10 @@ class SimpleLocation extends StackElement {
         return true;
     }
 
+    is_null() {
+        return false;
+    }
+
     is_composite() {
         return false;
     }
@@ -120,6 +124,10 @@ class MemoryLocation extends SimpleLocation {
         super(addr, 0);
         this.aspace = aspace;
         this.width = MAX_ADDR * BITS_PER_BYTE;
+    }
+
+    is_null() {
+        return (this.aspace == 0 && this.byte_offset == 0 && this.bit_offset == 0);
     }
 
     fetch_loc() {
@@ -280,6 +288,10 @@ class UndefinedLocation extends SimpleLocation {
     constructor() {
         super(0, 0);
         this.width = 0;
+    }
+
+    is_null() {
+        return true;
     }
 
     display() {
