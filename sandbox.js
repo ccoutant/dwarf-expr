@@ -452,7 +452,7 @@ class Context {
         this.current_frame_base = FRAME_BASE;
         this.byte_order = BIG_ENDIAN;
         this.aspaces = [
-            new_storage("mem", MAX_ADDR, this.byte_order),
+            new_storage("aspace 0", MAX_ADDR, this.byte_order),
             new_storage("aspace 1", MAX_ADDR, this.byte_order)
         ];
         this.registers = { };
@@ -530,17 +530,6 @@ class Context {
         this.registers[reg].store_float(0, bit_offset, nbits, source);
     }
 
-    mem_dump() {
-        let txt = "";
-        for (let i = 0; i < this.aspaces.length; i++) {
-            if (i > 0)
-                txt += "\n";
-            txt += "[" + this.aspaces[i].name + "]:\n";
-            txt += this.aspaces[i].mem_dump();
-        }
-        return txt;
-    }
-
     reg_dump() {
         let regs = Object.keys(this.registers).sort();
         let txt = "";
@@ -566,12 +555,15 @@ class ContextView {
         let pre = document.createElement("pre");
         pre.appendChild(document.createTextNode(context.reg_dump()));
         contentsdiv.appendChild(pre);
-        h2 = document.createElement("h2");
-        h2.appendChild(document.createTextNode("Memory"));
-        contentsdiv.appendChild(h2);
-        pre = document.createElement("pre");
-        pre.appendChild(document.createTextNode(context.mem_dump()));
-        contentsdiv.appendChild(pre);
+        for (let i = 0; i < context.aspaces.length; i++) {
+            let aspace = context.aspaces[i];
+            h2 = document.createElement("h2");
+            h2.appendChild(document.createTextNode("Memory: " + aspace.name));
+            contentsdiv.appendChild(h2);
+            pre = document.createElement("pre");
+            pre.appendChild(document.createTextNode(aspace.mem_dump()));
+            contentsdiv.appendChild(pre);
+        }
     }
 
     show() {
@@ -608,7 +600,7 @@ class Storage {
 
     reg_dump() {
         let view = new DataView(this.get_cache_line(0), 0);
-        return this.name.padEnd(8) + ": " + this.dump_line(view);
+        return this.name.padStart(8) + ": " + this.dump_line(view);
     }
 
     mem_dump() {

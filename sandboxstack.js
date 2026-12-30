@@ -162,7 +162,7 @@ class MemoryLocation extends SimpleLocation {
     }
 
     display() {
-        let storage = this.aspace ? `(AS ${this.aspace})` : "";
+        let storage = "aspace " + this.aspace;
         // let addr = `0x${this.byte_offset.toString(16)}.${this.bit_offset}`;
         return { kind: "LOC (MEM)", storage: storage, addr: this.display_offset() };
     }
@@ -217,7 +217,7 @@ class RegisterLocation extends SimpleLocation {
 
     display() {
         let bits = this.byte_offset * BITS_PER_BYTE + this.bit_offset;
-        return { kind: "LOC (REG)", storage: this.reg, offset: bits.toString() };
+        return { kind: "LOC (REG)", storage: "register " + this.reg, offset: bits.toString() };
     }
 
     clone() {
@@ -251,7 +251,7 @@ class ImplicitLocation extends SimpleLocation {
     }
 
     display() {
-        return { kind: "LOC (IMPLICIT)", storage: this.value, offset: this.display_offset() };
+        return { kind: "LOC (IMPLICIT)", storage: "value " + this.value, offset: this.display_offset() };
     }
 
     clone() {
@@ -274,7 +274,7 @@ class ImplicitPtrRefLocation extends SimpleLocation {
     }
 
     display() {
-        return { kind: "LOC (IMPLICIT PTR)", storage: this.ref, offset: this.display_offset() };
+        return { kind: "LOC (IMPLICIT PTR)", storage: "ref " + this.ref, offset: this.display_offset() };
     }
 
     clone() {
@@ -585,21 +585,15 @@ class StackView {
         if ("value" in loc)
             txt2 += " " + loc.value;
         if ("addr" in loc)
-            txt2 += " " + loc.addr;
+            txt2 += " addr " + loc.addr;
         if ("offset" in loc)
             txt2 += " offset " + loc.offset;
+        if ("storage" in loc)
+            txt2 += " " + loc.storage;
         if (txt2 != "")
             txt += ":" + txt2;
         let t = document.createTextNode(txt);
         block.appendChild(t);
-        if ("storage" in loc) {
-            let uldiv = document.createElement("ul");
-            let lidiv = document.createElement("li");
-            let t = document.createTextNode("0x" + loc.storage.toString(16).padStart(4, "0"));
-            lidiv.appendChild(t);
-            uldiv.appendChild(lidiv);
-            block.appendChild(uldiv);
-        }
         if ("subloc" in loc) {
             let uldiv = document.createElement("ul");
             let lidiv = document.createElement("li");

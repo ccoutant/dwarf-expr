@@ -630,20 +630,20 @@ class LocationOperation extends Operation {
                 break;
             case "fbreg":
                 addr = new MemoryLocation(0, context.current_frame_base);
-                addr.add_offset(parms[0]);
+                addr.add_offset(this.parms[0]);
                 stack.push(addr);
                 break;
             case "breg":
-                addr = new MemoryLocation(0, context.reg_fetch_int(parms[0], 0, GR_WIDTH));
-                addr.add_offset(parms[0]);
+                addr = new MemoryLocation(0, context.reg_fetch_int(this.parms[0], 0, GR_WIDTH));
+                addr.add_offset(this.parms[0]);
                 stack.push(addr);
                 break;
             case "aspace_breg":
                 aspace = stack.pop();
                 if (aspace.elemkind != "value")
                     throw `${this.opcode}: stack operand must be an integer value`;
-                addr = new MemoryLocation(aspace, context.reg_fetch_int(parms[0], 0, GR_WIDTH));
-                addr.add_offset(parms[0]);
+                addr = new MemoryLocation(aspace, context.reg_fetch_int(this.parms[0], 0, GR_WIDTH));
+                addr.add_offset(this.parms[0]);
                 stack.push(addr);
                 break;
         }
