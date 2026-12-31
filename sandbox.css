@@ -205,6 +205,16 @@ h2 {
 #context {
 }
 
+ul.attributes {
+    padding-left: 0.75em;
+}
+ul.attributes li {
+    list-style-type: "\25b9\fe0e";
+    list-style-type: "\00bb";
+    list-style-type: "\203a";
+    padding-left: 0.5em;
+}
+
 #help {
     --width: min(40em, 90%);
     width: var(--width);

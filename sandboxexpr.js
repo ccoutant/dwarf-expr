@@ -1133,6 +1133,22 @@ class Expr {
         return this.expression.pop();
     }
 
+    // Return a string summary of this expression.
+    display() {
+        let ops = [];
+        this.expression.forEach((op) => {
+            if (op.canonical_op != "implicit_push")
+                ops.push(op.canonical_op);
+        });
+        let txt = ops.join("; ");
+        if (txt.length > 30) {
+            let m = txt.match(".*;");
+            if (m)
+                txt = m[0] + "…";
+        }
+        return txt;
+    }
+
     // Return a URL hash component to reconstruct this expression.
     hash() {
         let ops = [];

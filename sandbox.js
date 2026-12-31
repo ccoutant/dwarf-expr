@@ -470,9 +470,10 @@ class Controller {
     // Show the save dialog.
     show_save_dialog() {
         this.save_dialog.classList.add("show");
-        let tgt_attr_box = document.getElementById("targetattribute");
-        tgt_attr_box.value = this.attribute;
+        let tgt_attr = document.getElementById("targetattribute");
+        tgt_attr.innerHTML = this.attribute;
         let tgt_die_box = document.getElementById("targetdie");
+        tgt_die_box.value = context.current_die;
         tgt_die_box.focus();
         this.save_dialog_active = true;
     }
@@ -551,6 +552,7 @@ class Context {
         this.composite_model = "p";     // pieces model or mappings model
         this.current_object_location = null;
         this.current_lane = 0;
+        this.current_die = "";
         this.thread_pointer = THREAD_POINTER;
         this.current_frame_base = FRAME_BASE;
         this.byte_order = BIG_ENDIAN;
@@ -649,6 +651,7 @@ class Context {
         if (!(name in this.types)) {
             this.types[name] = new DIE(tag, name);
         }
+        this.current_die = name;
     }
 
     add_member(parent, member_name, member_type) {
@@ -661,6 +664,7 @@ class Context {
         let die = new DIE("member", member_name);
         die.type = member_type;
         parent_die.add_child(die);
+        this.current_die = parent + "." + member_name;
     }
 
     add_variable(name, type) {
@@ -669,9 +673,31 @@ class Context {
         }
         let var_die = this.variables[name];
         var_die.type = type;
+        this.current_die = name;
     }
 
     save_expression(expr, target, attr) {
+        let die;
+        if (attr == "dwarf_procedure") {
+            if (!(target in this.procedures))
+                this.procedures[target] = new DIE("dwarf_procedure", target);
+            die = this.procedures[target];
+        } else {
+            let m = target.match("(.*)\\.(.*)");
+            if (m) {
+                if (!(m[1] in this.types))
+                    this.add_type("struct_type", m[1]);
+                die = this.types[m[1]];
+                if (!(m[2] in die.children))
+                    this.add_member(m[1], m[2], "int");
+                die = die.children[m[2]];
+            } else {
+                if (!(target in this.variables))
+                    this.add_variable(target, "int");
+                die = this.variables[target];
+            }
+        }
+        die.attributes[attr] = expr;
     }
 }
 
@@ -694,18 +720,19 @@ class DIE {
 
     render() {
         let li = document.createElement("li");
-        let txt = `${this.tag} ${this.name}`;
+        let txt = `DW_TAG_${this.tag} ${this.name}`;
         if (this.type)
             txt += ` (type ${this.type})`;
         li.appendChild(document.createTextNode(txt));
         let akeys = Object.keys(this.attributes).sort();
         if (akeys.length > 0) {
             let ul = document.createElement("ul");
+            ul.classList.add("attributes");
             for (let i = 0; i < akeys.length; i++) {
                 let attr = akeys[i];
-                let val = this.attributes[attr];
+                let expr = this.attributes[attr];
                 let li2 = document.createElement("li");
-                txt = `${attr}: ${val}`
+                txt = `${attr}: ${expr.display()}`
                 li2.appendChild(document.createTextNode(txt));
                 ul.appendChild(li2);
             }
