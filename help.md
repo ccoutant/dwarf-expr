@@ -22,12 +22,10 @@ step at a time.
 The &#x25c0;&#xfe0e;&#x25c0;&#xfe0e; button rewinds execution
 to the beginning, clearing the stack.
 
-The selector at the top of the expression pane
-lets you select the DWARF attribute whose value will be the
-expression under construction.
-Depending on the selected attribute, an implicit
-`push_object_location` operation is added automatically
-to the expression.
+The selector at the top of the expression pane lets you select the
+DWARF attribute whose value will be the expression under construction.
+If the selected attribute uses an implicit `push_object_location` operation,
+it is added automatically at the beginning of the expression.
 
 
 ## DWARF operations

@@ -426,11 +426,10 @@ class Controller {
                 this.mmodel_button.checked = true;
                 context.set_composite_model("m");
                 break;
-            case "implicit_push":
-                break;
             case "attribute":
                 if (!this.update_attribute(op.parms[0]))
                     throw `${op.opcode}: unsupported attribute ${op.parms[0]}`;
+                this.update_attribute(this.attribute);
                 this.update_attribute_selector(this.attribute);
                 break;
             case "struct_type":

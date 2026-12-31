@@ -124,7 +124,6 @@ const dwarf_operations = {
     "end":                      [ SIMOP, "" ],
     "pmodel":                   [ LIVEOP, "" ],
     "mmodel":                   [ LIVEOP, "" ],
-    "implicit_push":            [ LIVEOP, "" ],
     "attribute":                [ LIVEOP, "l" ],
     "struct_type":              [ LIVEOP, "l" ],
     "array_type":               [ LIVEOP, "l" ],
@@ -1138,7 +1137,8 @@ class Expr {
     hash() {
         let ops = [];
         this.expression.forEach((op) => {
-            ops.push(op.canonical_op);
+            if (op.canonical_op != "implicit_push")
+                ops.push(op.canonical_op);
         });
         return ops.join(";");
     }
