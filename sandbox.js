@@ -17,6 +17,27 @@ with this program. If not, see <https://www.gnu.org/licenses/>.
 
 var context;
 
+const CLASS_locexpr = 0;
+const CLASS_valexpr = 1;
+const IMPLICIT_PUSH = 2;
+
+const dwarf_attribute_class = {
+    "DW_AT_location":               CLASS_locexpr,
+    "DW_AT_data_location":          CLASS_locexpr,
+    "DW_AT_data_member_location":   CLASS_locexpr + IMPLICIT_PUSH,
+    "DW_AT_vtable_location":        CLASS_locexpr + IMPLICIT_PUSH,
+    "DW_AT_string_length":          CLASS_locexpr,
+    "DW_AT_dwarf_procedure":        CLASS_locexpr,
+    "DW_AT_bit_size":               CLASS_valexpr,
+    "DW_AT_byte_size":              CLASS_valexpr,
+    "DW_AT_lower_bound":            CLASS_valexpr,
+    "DW_AT_upper_bound":            CLASS_valexpr,
+    "DW_AT_bit_stride":             CLASS_valexpr,
+    "DW_AT_byte_stride":            CLASS_valexpr,
+    "DW_AT_count":                  CLASS_valexpr,
+    "DW_AT_allocated":              CLASS_valexpr,
+};
+
 // Class Controller handles the input box and top-level logic.
 
 class Controller {
@@ -28,18 +49,18 @@ class Controller {
         this.error_p = document.getElementById("error");
         this.note_p = document.getElementById("note");
         this.run_button = document.getElementById("runbutton");
-        this.locexpr_button = document.getElementById("locexpr");
-        this.valexpr_button = document.getElementById("valexpr");
-        this.implpush_button = document.getElementById("implpush");
+        this.attr_selector = document.getElementById("atselector");
         this.pmodel_button = document.getElementById("pmodel");
         this.mmodel_button = document.getElementById("mmodel");
         this.permalink = document.getElementById("permalink");
         this.save_dialog = document.getElementById("savedialog");
 
         context = new Context(cview);
-        this.expr = new Expr(eview);
         this.stack = new Stack(sview);
+        this.expr = new Expr(eview, this.stack);
         this.control_key_pressed = false;
+        this.attribute = this.attr_selector.value;
+        this.implicit_push = false;
         this.live_evaluation = true;
         this.save_dialog_active = false;
 
@@ -90,31 +111,10 @@ class Controller {
             }
         });
 
-        // Set up the expression class radio buttons.
-        this.locexpr_button.addEventListener("click", () => {
-            if (controller.locexpr_button.checked)
-                context.set_expr_class("loc");
-            controller.update_permalink();
-            if (!controller.small_screen)
-                inputbox.focus();
-        });
-        this.valexpr_button.addEventListener("click", () => {
-            if (controller.valexpr_button.checked)
-                context.set_expr_class("val");
-            controller.update_permalink();
-            if (!controller.small_screen)
-                inputbox.focus();
-        });
-
-        // Set up the implicit push checkbox.
-        this.implpush_button.addEventListener("change", () => {
-            if (controller.implpush_button.checked)
-                controller.add_implicit_push();
-            else
-                controller.remove_implicit_push();
-            controller.update_permalink();
-            if (!controller.small_screen)
-                inputbox.focus();
+        // Set up the attribute selector.
+        this.attr_selector.addEventListener("change", () => {
+            let attr = controller.attr_selector.value;
+            controller.update_attribute(attr);
         });
 
         // Set up the composite model radio buttons.
@@ -259,7 +259,6 @@ class Controller {
         this.stack.clear();
         this.clear_error();
         this.inputbox.value = "";
-        this.implpush_button.checked = false;
         this.update_permalink();
         if (!this.small_screen)
             this.inputbox.focus();
@@ -312,18 +311,52 @@ class Controller {
             this.run();
     }
 
+    // Update the selected attribute.
+    update_attribute(attr) {
+        this.clear_error();
+        if (!attr in dwarf_attribute_class)
+            return false;
+        this.attribute = attr;
+        let atclass = dwarf_attribute_class[this.attribute];
+        if (atclass & IMPLICIT_PUSH)
+            this.add_implicit_push();
+        else
+            this.remove_implicit_push();
+        if ((atclass & !IMPLICIT_PUSH) == CLASS_locexpr)
+            context.set_expr_class("loc");
+        else
+            context.set_expr_class("val");
+        this.update_permalink();
+        if (!this.small_screen)
+            inputbox.focus();
+        return true;
+    }
+
+    // Update the attribute selector.
+    update_attribute_selector(attr) {
+        let opts = this.attr_selector.getElementsByTagName("option");
+        for (let i = 0; i < opts.length; i++) {
+            let opt = opts.item(i);
+            if (opt.value == attr) {
+                opt.selected = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Add implicit DW_OP_push_object_address.
     add_implicit_push() {
-        this.clear_error();
-        if (!this.expr.add_implicit_push())
-            this.implpush_button.checked = false;
+        if (!this.implicit_push)
+            this.expr.add_implicit_push();
+        this.implicit_push = true;
     }
 
     // Add implicit DW_OP_push_object_address.
     remove_implicit_push() {
-        this.clear_error();
-        if (!this.expr.remove_implicit_push())
-            this.implpush_button.checked = true;
+        if (this.implicit_push)
+            this.expr.remove_implicit_push();
+        this.implicit_push = false;
     }
 
     // Resume live evaluation.
@@ -351,7 +384,7 @@ class Controller {
     // Rewind evaluation to the start.
     rewind() {
         this.clear_error();
-        this.expr.rewind(this.stack);
+        this.expr.rewind();
         if (!this.expr.at_end())
             this.pause();
     }
@@ -359,7 +392,7 @@ class Controller {
     // Step backward one operation.
     step_backward() {
         this.clear_error();
-        this.expr.step_backward(this.stack);
+        this.expr.step_backward();
         if (!this.expr.at_end())
             this.pause();
     }
@@ -369,7 +402,7 @@ class Controller {
         this.clear_error();
         let r = false;
         try {
-            r = this.expr.step_forward(this.stack);
+            r = this.expr.step_forward();
         }
         catch (err) {
             this.show_error(err);
@@ -394,25 +427,30 @@ class Controller {
                 context.set_composite_model("m");
                 break;
             case "implicit_push":
-                this.add_implicit_push();
-                this.implpush_button.checked = true;
                 break;
-            case "locexpr":
-                this.locexpr_button.checked = true;
-                context.set_expr_class("loc");
+            case "attribute":
+                if (!this.update_attribute(op.parms[0]))
+                    throw `${op.opcode}: unsupported attribute ${op.parms[0]}`;
+                this.update_attribute_selector(this.attribute);
                 break;
-            case "valexpr":
-                this.valexpr_button.checked = true;
-                context.set_expr_class("val");
+            case "struct_type":
+            case "array_type":
+                context.add_type(op.opcode, op.parms[0]);
+                break;
+            case "member":
+                context.add_member(op.parms[0], op.parms[1], op.parms[2]);
+                break;
+            case "variable":
+                context.add_variable(op.parms[0], op.parms[1]);
                 break;
             default:
-                throw `${opcode}: unknown opcode`;
+                throw `${op.opcode}: unknown opcode`;
         }
     }
 
     update_permalink() {
         let liveops = "";
-        liveops += (context.expr_class == "loc") ? "locexpr;" : "valexpr;";
+        liveops += "attribute " + this.attribute + ";";
         liveops += (context.composite_model == "p") ? "pmodel;" : "mmodel;";
         this.permalink.href = "#" + encodeURIComponent(liveops + this.expr.hash());
     }
@@ -420,7 +458,7 @@ class Controller {
     // Edit the previous operation.
     edit_prev_op() {
         this.clear_error();
-        let prev = this.expr.edit_prev_op(this.stack);
+        let prev = this.expr.edit_prev_op();
         if (prev !== null) {
             this.inputbox.value = prev.canonical_op;
             if (this.expr.at_end()) {
@@ -433,15 +471,17 @@ class Controller {
     // Show the save dialog.
     show_save_dialog() {
         this.save_dialog.classList.add("show");
+        let tgt_attr_box = document.getElementById("targetattribute");
+        tgt_attr_box.value = this.attribute;
+        let tgt_die_box = document.getElementById("targetdie");
+        tgt_die_box.focus();
         this.save_dialog_active = true;
     }
 
     // Save the expression as an attribute of a type or data object.
     save_expression() {
-        let atselector = document.getElementById("atselector");
-        let attr = atselector.value;
-        let tgtinput = document.getElementById("savetarget");
-        context.save_expression(this.expr, tgtinput.value, attr.value);
+        let tgt_die_box = document.getElementById("targetdie");
+        context.save_expression(this.expr, tgt_die_box.value, this.attribute);
         this.dismiss_save_dialog();
         if (!this.small_screen)
             this.inputbox.focus();
@@ -606,7 +646,83 @@ class Context {
         return txt;
     }
 
+    add_type(tag, name) {
+        if (!(name in this.types)) {
+            this.types[name] = new DIE(tag, name);
+        }
+    }
+
+    add_member(parent, member_name, member_type) {
+        if (!(parent in this.types)) {
+            this.new_type("struct_type", parent);
+        }
+        let parent_die = this.types[parent];
+        if (parent_die.tag != "struct_type")
+            throw `Can't add member to ${parent.tag}`;
+        let die = new DIE("member", member_name);
+        die.type = member_type;
+        parent_die.add_child(die);
+    }
+
+    add_variable(name, type) {
+        if (!(name in this.variables)) {
+            this.variables[name] = new DIE("variable", name);
+        }
+        let var_die = this.variables[name];
+        var_die.type = type;
+    }
+
     save_expression(expr, target, attr) {
+    }
+}
+
+class DIE {
+    constructor(tag, name) {
+        this.tag = tag;
+        this.name = name;
+        this.type = null;
+        this.attributes = { };
+        this.children = { };
+    }
+
+    set_attribute(attr, value) {
+        this.attributes[attr] = value;
+    }
+
+    add_child(die) {
+        this.children[die.name] = die;
+    }
+
+    render() {
+        let li = document.createElement("li");
+        let txt = `${this.tag} ${this.name}`;
+        if (this.type)
+            txt += ` (type ${this.type})`;
+        li.appendChild(document.createTextNode(txt));
+        let akeys = Object.keys(this.attributes).sort();
+        if (akeys.length > 0) {
+            let ul = document.createElement("ul");
+            for (let i = 0; i < akeys.length; i++) {
+                let attr = akeys[i];
+                let val = this.attributes[attr];
+                let li2 = document.createElement("li");
+                txt = `${attr}: ${val}`
+                li2.appendChild(document.createTextNode(txt));
+                ul.appendChild(li2);
+            }
+            li.appendChild(ul);
+        }
+        let ckeys = Object.keys(this.children).sort();
+        if (ckeys.length > 0) {
+            let ul = document.createElement("ul");
+            for (let i = 0; i < ckeys.length; i++) {
+                let cname = ckeys[i];
+                let die = this.children[cname];
+                ul.appendChild(die.render());
+            }
+            li.appendChild(ul);
+        }
+        return li;
     }
 }
 
@@ -634,26 +750,41 @@ class ContextView {
             pre.appendChild(document.createTextNode(aspace.mem_dump()));
             contentsdiv.appendChild(pre);
         }
-        if (context.types.length > 0) {
+        let tkeys = Object.keys(context.types).sort();
+        if (tkeys.length > 0) {
             h2 = document.createElement("h2");
             h2.appendChild(document.createTextNode("Types"));
             contentsdiv.appendChild(h2);
-            for (let i = 0; i < context.types.length; i++) {
+            let ul = document.createElement("ul");
+            for (let i = 0; i < tkeys.length; i++) {
+                let die = context.types[tkeys[i]];
+                ul.appendChild(die.render());
             }
+            contentsdiv.appendChild(ul);
         }
-        if (context.variables.length > 0) {
+        let vkeys = Object.keys(context.variables).sort();
+        if (vkeys.length > 0) {
             h2 = document.createElement("h2");
             h2.appendChild(document.createTextNode("Variables"));
             contentsdiv.appendChild(h2);
-            for (let i = 0; i < context.variables.length; i++) {
+            let ul = document.createElement("ul");
+            for (let i = 0; i < vkeys.length; i++) {
+                let die = context.variables[vkeys[i]];
+                ul.appendChild(die.render());
             }
+            contentsdiv.appendChild(ul);
         }
-        if (context.procedures.length > 0) {
+        let pkeys = Object.keys(context.procedures).sort();
+        if (pkeys.length > 0) {
             h2 = document.createElement("h2");
             h2.appendChild(document.createTextNode("Procedures"));
             contentsdiv.appendChild(h2);
-            for (let i = 0; i < context.procedures.length; i++) {
+            let ul = document.createElement("ul");
+            for (let i = 0; i < pkeys.length; i++) {
+                let die = context.procedures[pkeys[i]];
+                ul.appendChild(die.render());
             }
+            contentsdiv.appendChild(ul);
         }
     }
 

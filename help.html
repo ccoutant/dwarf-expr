@@ -15,12 +15,12 @@ at a time.</p>
 step at a time.</p>
 <p>The &#x25c0;&#xfe0e;&#x25c0;&#xfe0e; button rewinds execution
 to the beginning, clearing the stack.</p>
-<p>The “Location” and “Value” buttons at the top of the expression pane
-let you select the required result kind of the expression.</p>
-<p>The “Impl. push” toggle adds or removes the implicit
-<code>DW_OP_push_object_location</code> operation that is expected for
-certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
-<code>DW_AT_data_location</code>).</p>
+<p>The selector at the top of the expression pane
+lets you select the DWARF attribute whose value will be the
+expression under construction.
+Depending on the selected attribute, an implicit
+<code>push_object_location</code> operation is added automatically
+to the expression.</p>
 <h2>DWARF operations</h2>
 <p>You do not need to type the <code>DW_OP_</code> prefix.</p>
 <p>Supported operations:</p>
@@ -154,12 +154,16 @@ selects the pieces model, as used for DWARF 5 composites and
 extended by the overlay proposal in Issue <a href="https://dwarfstd.org/issues/251120.1.html">251120.1</a>.
 The “Mappings model” button selects the mappings model
 as described in Issue <a href="https://dwarfstd.org/issues/260422.1.html">260422.1</a>.</p>
-<h2>Extended operations for the simulator</h2>
-<p>The following operations are provided to simulate typical
-consumer (debugger) operations:</p>
+<h2>Simulator operations</h2>
+<p>The following operations are provided to modify the context
+and simulate typical consumer (debugger) operations:</p>
 <ul>
 <li><code>store</code> <em>SIZE</em></li>
 <li><code>end</code></li>
+<li><code>struct_type</code> <em>NAME</em></li>
+<li><code>array_type</code> <em>NAME</em></li>
+<li><code>member</code> <em>STRUCT</em> <em>MEMBER-NAME</em> <em>MEMBER-TYPE</em></li>
+<li><code>variable</code> <em>NAME</em> <em>TYPE</em></li>
 </ul>
 <p>The <code>store</code> operation pops two items from the stack: a VALUE
 and a LOCATION. It then stores the value at the location,
@@ -172,3 +176,14 @@ if necessary and if possible.
 In the “mappings” composite model, the <code>end</code> operation
 also will establish a default mapping if the result is
 a simple location.</p>
+<p>The <code>struct_type</code> and <code>array_type</code> operations create
+a new type with the given tag and name.
+The <code>member</code> operation adds a data member to a struct type.
+The member type may be “int”, “float”, or the name of a
+struct or array type.</p>
+<p>The <code>variable</code> operation creates a new variable.
+The type may be “int”, “float”, or the name of a
+struct or array type.</p>
+<p>The “Save Expression” button at the bottom lets you
+save the current expression as an attribute of a type,
+variable, data member, or DWARF procedure.</p>

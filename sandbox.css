@@ -339,3 +339,6 @@ input[type="checkbox"]:checked + label {
     text-align: right;
     margin: 0.5em 0 0 0;
 }
+#targetattribute {
+    width: 20em;
+}

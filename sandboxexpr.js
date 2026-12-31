@@ -125,8 +125,11 @@ const dwarf_operations = {
     "pmodel":                   [ LIVEOP, "" ],
     "mmodel":                   [ LIVEOP, "" ],
     "implicit_push":            [ LIVEOP, "" ],
-    "locexpr":                  [ LIVEOP, "" ],
-    "valexpr":                  [ LIVEOP, "" ]
+    "attribute":                [ LIVEOP, "l" ],
+    "struct_type":              [ LIVEOP, "l" ],
+    "array_type":               [ LIVEOP, "l" ],
+    "member":                   [ LIVEOP, "lll" ],
+    "variable":                 [ LIVEOP, "ll" ]
 };
 
 const dwarf_operation_rewrites = [
@@ -998,8 +1001,9 @@ class TraceStep {
 // It holds a sequence of DWARF operations.
 
 class Expr {
-    constructor(view) {
+    constructor(view, stack) {
         this.view = view;
+        this.stack = stack;
         this.expression = [];
         this.pc = 0;
         this.trace = [];
@@ -1022,12 +1026,12 @@ class Expr {
 
     // Add implicit DW_OP_push_object_address.
     add_implicit_push() {
-        if (this.trace.length > 0) {
-            controller.show_note("Can't add implicit DW_OP_push_object_address after starting evaluation.");
-            return false;
-        }
         if (this.implicit_push)
             return false;
+        if (this.trace.length > 0) {
+            this.rewind();
+            controller.show_note("Rewound evaluation before adding implicit DW_OP_push_object_address.");
+        }
         this.implicit_push = true;
         let op = new ContextOperation(null, "push_object_location", [], "(implicit)", "implicit_push");
         this.expression.unshift(op);
@@ -1038,12 +1042,12 @@ class Expr {
 
     // Remove implicit DW_OP_push_object_address.
     remove_implicit_push() {
-        if (this.trace.length > 0) {
-            controller.show_note("Can't remove implicit DW_OP_push_object_address after starting evaluation.");
-            return false;
-        }
         if (!this.implicit_push)
             return false;
+        if (this.trace.length > 0) {
+            this.rewind();
+            controller.show_note("Rewound evaluation before removing implicit DW_OP_push_object_address.");
+        }
         this.implicit_push = false;
         this.expression.shift();
         if (this.view)
@@ -1052,7 +1056,7 @@ class Expr {
     }
 
     // Step backward.
-    step_backward(stack) {
+    step_backward() {
         if (this.trace.length < 1)
             return false;
         let trace_step = this.trace.pop();
@@ -1062,10 +1066,10 @@ class Expr {
     }
 
     // Execute one operation.
-    step_forward(stack) {
+    step_forward() {
         if (this.at_end())
             return false;
-        let trace_step = new TraceStep(stack, this.pc);
+        let trace_step = new TraceStep(this.stack, this.pc);
         let op = this.expression[this.pc];
         let lab = null;
         try {
@@ -1107,7 +1111,7 @@ class Expr {
     }
 
     // Edit the previous operation.
-    edit_prev_op(stack) {
+    edit_prev_op() {
         if (this.expression.length == 0)
             return null;
 
@@ -1125,7 +1129,7 @@ class Expr {
             }
         }
         if (this.pc >= this.expression.length)
-            this.step_backward(stack);
+            this.step_backward();
         this.view.remove_last_op();
         return this.expression.pop();
     }
@@ -1140,12 +1144,12 @@ class Expr {
     }
 
     // Rewind evaluation to the start.
-    rewind(stack) {
+    rewind() {
         this.pc = 0;
         this.trace = [];
         if (this.view)
             this.view.setpc(0);
-        stack.clear();
+        this.stack.clear();
     }
 
     // Clear the expression.

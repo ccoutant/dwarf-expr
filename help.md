@@ -22,13 +22,12 @@ step at a time.
 The &#x25c0;&#xfe0e;&#x25c0;&#xfe0e; button rewinds execution
 to the beginning, clearing the stack.
 
-The “Location” and “Value” buttons at the top of the expression pane
-let you select the required result kind of the expression.
-
-The “Impl. push” toggle adds or removes the implicit
-`DW_OP_push_object_location` operation that is expected for
-certain DWARF attributes (e.g., `DW_AT_data_member_location` or
-`DW_AT_data_location`).
+The selector at the top of the expression pane
+lets you select the DWARF attribute whose value will be the
+expression under construction.
+Depending on the selected attribute, an implicit
+`push_object_location` operation is added automatically
+to the expression.
 
 
 ## DWARF operations
@@ -188,13 +187,17 @@ The “Mappings model” button selects the mappings model
 as described in Issue [260422.1][260422.1].
 
 
-## Extended operations for the simulator
+## Simulator operations
 
-The following operations are provided to simulate typical
-consumer (debugger) operations:
+The following operations are provided to modify the context
+and simulate typical consumer (debugger) operations:
 
 - `store` *SIZE*
 - `end`
+- `struct_type` *NAME*
+- `array_type` *NAME*
+- `member` *STRUCT* *MEMBER-NAME* *MEMBER-TYPE*
+- `variable` *NAME* *TYPE*
 
 The `store` operation pops two items from the stack: a VALUE
 and a LOCATION. It then stores the value at the location,
@@ -208,6 +211,20 @@ if necessary and if possible.
 In the “mappings” composite model, the `end` operation
 also will establish a default mapping if the result is
 a simple location.
+
+The `struct_type` and `array_type` operations create
+a new type with the given tag and name.
+The `member` operation adds a data member to a struct type.
+The member type may be “int”, “float”, or the name of a
+struct or array type.
+
+The `variable` operation creates a new variable.
+The type may be “int”, “float”, or the name of a
+struct or array type.
+
+The “Save Expression” button at the bottom lets you
+save the current expression as an attribute of a type,
+variable, data member, or DWARF procedure.
 
 
 [251120.1]: https://dwarfstd.org/issues/251120.1.html
