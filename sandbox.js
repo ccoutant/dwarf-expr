@@ -34,12 +34,14 @@ class Controller {
         this.pmodel_button = document.getElementById("pmodel");
         this.mmodel_button = document.getElementById("mmodel");
         this.permalink = document.getElementById("permalink");
+        this.save_dialog = document.getElementById("savedialog");
 
         context = new Context(cview);
         this.expr = new Expr(eview);
         this.stack = new Stack(sview);
         this.control_key_pressed = false;
         this.live_evaluation = true;
+        this.save_dialog_active = false;
 
         let has_touch = "ontouchend" in document;
         this.small_screen = has_touch && window.matchMedia("(height < 1024px)").matches;
@@ -53,36 +55,38 @@ class Controller {
 
         // Handle keyboard input, and parse the input when
         // the Enter key is pressed.
+        document.addEventListener("keydown", (e) => {
+            if (e.key == "Control") {
+                controller.control_key_pressed = true;
+            } else if (e.key == "Escape") {
+                if (controller.save_dialog_active)
+                    controller.dismiss_save_dialog();
+                else
+                    controller.hide_popups();
+            } else if (e.key == "ArrowUp" && !this.save_dialog_active) {
+                e.preventDefault();
+                controller.step_backward();
+            } else if (e.key == "ArrowDown" && !this.save_dialog_active) {
+                e.preventDefault();
+                controller.step_forward();
+            }
+        });
+        document.addEventListener("keyup", (e) => {
+            if (e.key == "Control") {
+                controller.control_key_pressed = false;
+            }
+        });
         inputbox.addEventListener("keydown", (e) => {
             // console.log(e.key);
             this.clear_error();
             if (e.key == "Enter") {
                 e.preventDefault();
                 controller.parse(inputbox.value);
-            } else if (e.key == "Control") {
-                controller.control_key_pressed = true;
-            } else if (e.key == "ArrowUp") {
-                e.preventDefault();
-                controller.step_backward();
-            } else if (e.key == "ArrowDown") {
-                e.preventDefault();
-                controller.step_forward();
             } else if (controller.control_key_pressed) {
                 e.preventDefault();
             } else if (e.key == "Backspace" && inputbox.value == "") {
                 e.preventDefault();
                 controller.edit_prev_op();
-            }
-        });
-        inputbox.addEventListener("keyup", (e) => {
-            // console.log(e.key);
-            if (e.key == "Control") {
-                controller.control_key_pressed = false;
-            }
-        });
-        document.addEventListener("keydown", (e) => {
-            if (e.key == "Escape") {
-                controller.hide_popups();
             }
         });
 
@@ -91,11 +95,15 @@ class Controller {
             if (controller.locexpr_button.checked)
                 context.set_expr_class("loc");
             controller.update_permalink();
+            if (!controller.small_screen)
+                inputbox.focus();
         });
         this.valexpr_button.addEventListener("click", () => {
             if (controller.valexpr_button.checked)
                 context.set_expr_class("val");
             controller.update_permalink();
+            if (!controller.small_screen)
+                inputbox.focus();
         });
 
         // Set up the implicit push checkbox.
@@ -105,6 +113,8 @@ class Controller {
             else
                 controller.remove_implicit_push();
             controller.update_permalink();
+            if (!controller.small_screen)
+                inputbox.focus();
         });
 
         // Set up the composite model radio buttons.
@@ -112,11 +122,15 @@ class Controller {
             if (controller.pmodel_button.checked)
                 context.set_composite_model("p");
             controller.update_permalink();
+            if (!controller.small_screen)
+                inputbox.focus();
         });
         this.mmodel_button.addEventListener("click", () => {
             if (controller.mmodel_button.checked)
                 context.set_composite_model("m");
             controller.update_permalink();
+            if (!controller.small_screen)
+                inputbox.focus();
         });
 
         // Set up the Run button.
@@ -153,6 +167,24 @@ class Controller {
                 inputbox.focus();
         });
 
+        // Set up the Save button.
+        let save_button = document.getElementById("savebutton");
+        save_button.addEventListener("click", () => {
+            controller.show_save_dialog();
+        });
+
+        // Set up the save dialog Cancel button.
+        let cancelsave_button = document.getElementById("cancelsavebutton");
+        cancelsave_button.addEventListener("click", () => {
+            controller.dismiss_save_dialog();
+        });
+
+        // Set up the save dialog confirm Save button.
+        let confirmsave_button = document.getElementById("confirmsavebutton");
+        confirmsave_button.addEventListener("click", () => {
+            controller.save_expression();
+        });
+
         // Set up the Clear button.
         let clear_button = document.getElementById("clearbutton");
         clear_button.addEventListener("click", () => {
@@ -165,9 +197,11 @@ class Controller {
             controller.help();
         });
         let helpbox = document.getElementById("help");
+        /*
         helpbox.addEventListener("click", (e) => {
             e.preventDefault();
         });
+        */
         let uls = helpbox.getElementsByTagName("ul");
         for (let i = 0; i < uls.length; i++) {
             let ul = uls.item(i);
@@ -180,11 +214,14 @@ class Controller {
         context_button.addEventListener("click", () => {
             controller.cview.show();
         });
+
+        /*
         let contextbox = document.getElementById("contextbox");
         contextbox.addEventListener("click", (e) => {
             e.preventDefault();
             e.stopPropagation();
         });
+        */
 
         // Set up dismiss controls for popups.
         let dismissboxes = document.getElementsByClassName("dismiss");
@@ -195,6 +232,7 @@ class Controller {
             });
         }
 
+        /*
         // Capture clicks anywhere in the evaluation area.
         let container = document.getElementsByClassName("exprstackcontainer").item(0);
         container.addEventListener("click", () => {
@@ -202,6 +240,7 @@ class Controller {
             if (!controller.small_screen)
                 inputbox.focus();
         });
+        */
 
         // Initialize context and expression from hash fragment.
         if (window.location.hash) {
@@ -391,6 +430,31 @@ class Controller {
         }
     }
 
+    // Show the save dialog.
+    show_save_dialog() {
+        this.save_dialog.classList.add("show");
+        this.save_dialog_active = true;
+    }
+
+    // Save the expression as an attribute of a type or data object.
+    save_expression() {
+        let atselector = document.getElementById("atselector");
+        let attr = atselector.value;
+        let tgtinput = document.getElementById("savetarget");
+        context.save_expression(this.expr, tgtinput.value, attr.value);
+        this.dismiss_save_dialog();
+        if (!this.small_screen)
+            this.inputbox.focus();
+    }
+
+    // Dismiss the save dialog.
+    dismiss_save_dialog() {
+        this.save_dialog.classList.remove("show");
+        this.save_dialog_active = false;
+        if (!this.small_screen)
+            this.inputbox.focus();
+    }
+
     // Show help box.
     help() {
         let helpbox = document.getElementById("help");
@@ -456,6 +520,9 @@ class Context {
             new_storage("aspace 1", MAX_ADDR, this.byte_order)
         ];
         this.registers = { };
+        this.variables = { };
+        this.types = { };
+        this.procedures = { };
     }
 
     set_expr_class(expr_class) {
@@ -538,6 +605,9 @@ class Context {
         });
         return txt;
     }
+
+    save_expression(expr, target, attr) {
+    }
 }
 
 class ContextView {
@@ -558,11 +628,32 @@ class ContextView {
         for (let i = 0; i < context.aspaces.length; i++) {
             let aspace = context.aspaces[i];
             h2 = document.createElement("h2");
-            h2.appendChild(document.createTextNode("Memory: " + aspace.name));
+            h2.appendChild(document.createTextNode("Memory (" + aspace.name + ")"));
             contentsdiv.appendChild(h2);
             pre = document.createElement("pre");
             pre.appendChild(document.createTextNode(aspace.mem_dump()));
             contentsdiv.appendChild(pre);
+        }
+        if (context.types.length > 0) {
+            h2 = document.createElement("h2");
+            h2.appendChild(document.createTextNode("Types"));
+            contentsdiv.appendChild(h2);
+            for (let i = 0; i < context.types.length; i++) {
+            }
+        }
+        if (context.variables.length > 0) {
+            h2 = document.createElement("h2");
+            h2.appendChild(document.createTextNode("Variables"));
+            contentsdiv.appendChild(h2);
+            for (let i = 0; i < context.variables.length; i++) {
+            }
+        }
+        if (context.procedures.length > 0) {
+            h2 = document.createElement("h2");
+            h2.appendChild(document.createTextNode("Procedures"));
+            contentsdiv.appendChild(h2);
+            for (let i = 0; i < context.procedures.length; i++) {
+            }
         }
     }
 

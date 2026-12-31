@@ -118,6 +118,8 @@ the type may be “int” or “float”.
 
 For `implicit_pointer`, the *OFFSET* parameter must be 0.
 
+For `bit_piece`, the *OFFSET* parameter must be 0.
+
 For `regval_bits`, register numbers 0–31 map to “r0”–“r31”,
 register numbers 32–63 map to “f0”–“f31”,
 and register numbers 64–95 map to “v0”–“v31”.

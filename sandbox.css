@@ -13,9 +13,11 @@
     --op-selected-border: 2px solid black;
     --op-placeholder-outline: 1px solid #c0c0c0;
 }
+
 * {
     box-sizing: border-box;
 }
+
 body {
     font-family: "Open Sans", sans-serif;
     font-size: 16px;
@@ -24,6 +26,7 @@ body {
     padding: 10px;
     position: relative;
 }
+
 h1 {
     font-size: 150%;
     text-align: center;
@@ -34,6 +37,7 @@ h2 {
     text-align: left;
     margin: 0 8px 0.5em;
 }
+
 .exprstackviewport {
     width: 100%;
     height: calc(85vh - 6em);
@@ -63,16 +67,19 @@ h2 {
     left: 50%;
     background-color: var(--stack-bg-color);
 }
+
 .boxheader {
     position: absolute;
     width: calc(100% - 20px);
     top: 10px;
 }
-.options {
+
+.options, .permalink {
     position: absolute;
     top: 0.1em;
     right: 0;
 }
+
 .box {
     position: absolute;
     width: calc(100% - 20px);
@@ -90,6 +97,7 @@ h2 {
 #stackbox {
     flex-direction: column-reverse;
 }
+
 .box div {
     width: 100%;
     font-size: 90%;
@@ -140,11 +148,13 @@ h2 {
 }
 .box ul {
     margin: 0;
-    padding-left: 1.5em;
+    padding-left: 1em;
     overflow-x: scroll;
 }
 .box ul li {
     list-style-type: "\25b9\fe0e";
+    list-style-type: "\00bb";
+    list-style-type: "\203a";
     padding-left: 0.5em;
 }
 .box div.subloc {
@@ -153,6 +163,7 @@ h2 {
     width: auto;
     margin: 0.5em;
 }
+
 .popup {
     display: none;
     width: 90%;
@@ -181,8 +192,19 @@ h2 {
     height: 100%;
     overflow: scroll;
 }
+.popupcontents h2 {
+    margin: 1em 0 1em;
+}
+.popupcontents h2:first-child {
+    margin-top: 0;
+}
+.popupcontents p {
+    margin: 0.5em 0;
+}
+
 #context {
 }
+
 #help {
     --width: min(40em, 90%);
     width: var(--width);
@@ -198,20 +220,15 @@ h2 {
 #help ul.twocol {
     columns: 2;
 }
-.popup h2 {
-    margin: 1em 0 1em;
-}
-.popup h2:first-child {
-    margin-top: 0;
-}
-.popup p {
-    margin: 0.5em 0;
-}
+
 .consolecontainer {
     width: 100%;
     height: 4em;
     margin: 10px auto;
+}
+.consolecontainer p {
     text-align: center;
+    margin: 1em 0;
 }
 .consolecontainer button,
 .footer button {
@@ -230,14 +247,23 @@ h2 {
 .consolecontainer button.on {
     background-color: #d8d8ff;
 }
+
 .footer {
     width: 100%;
     margin: 0 auto;
+    position: relative;
 }
 .footer p {
     text-align: left;
     margin: 1em 12px;
+    text-align: center;
 }
+
+.permalink {
+    font-size: 90%;
+    padding-right: 12px;
+}
+
 input[type="radio"],
 input[type="checkbox"] {
     appearance: none;
@@ -261,6 +287,7 @@ input[type="radio"]:checked + label,
 input[type="checkbox"]:checked + label {
     background-color: #d8d8ff;
 }
+
 #inputbox {
     width: 100%;
     font-size: 100%;
@@ -274,14 +301,41 @@ input[type="checkbox"]:checked + label {
     outline: 2px solid #9090ff;
     outline-offset: 1px;
 }
+
 #error {
     color: red;
     margin: 10px;
     padding: 0 4px;
 }
+
 #note {
     color: gray;
     margin: 10px;
     padding: 0 4px;
     font-style: italic;
+}
+
+#savedialog {
+    width: 35em;
+    height: 10em;
+    top: -12em;
+    left: calc(50% - 15em);
+}
+#savedialog.show {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+#savedialog label {
+    display: inline-block;
+    width: 6em;
+    font-size: 90%;
+}
+#savedialog p {
+    text-align: left;
+    margin: 0.25em 0;
+}
+#savedialog p.buttons {
+    text-align: right;
+    margin: 0.5em 0 0 0;
 }

@@ -584,12 +584,12 @@ class StackView {
         let txt2 = "";
         if ("value" in loc)
             txt2 += " " + loc.value;
+        if ("storage" in loc)
+            txt2 += " " + loc.storage;
         if ("addr" in loc)
             txt2 += " addr " + loc.addr;
         if ("offset" in loc)
             txt2 += " offset " + loc.offset;
-        if ("storage" in loc)
-            txt2 += " " + loc.storage;
         if (txt2 != "")
             txt += ":" + txt2;
         let t = document.createTextNode(txt);

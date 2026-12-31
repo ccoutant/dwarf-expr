@@ -1,0 +1,174 @@
+<h2>How to use the DWARF expression simulator</h2>
+<p>Type DWARF expression operations in the input line and press return.
+Enter inline parameters after the opcode, separated by spaces.
+The expression is evaluated live, as you type it, when the “Run” button is on.</p>
+<p>You can add a label to an operation as a target for a <code>skip</code> or <code>bra</code> operation.
+Enter the label followed by a “:” before the opcode.</p>
+<p>Multiple operations, separated by semicolons, can be entered on one line.
+All text after a “#” up to the next semicolon or end of line, is treated as a comment.</p>
+<p>Evaluation pauses at an evaluation error, or at a backward branch (to guard
+against infinite loops).
+Press “Run” to resume live execution, or press
+the &#x25b6;&#xfe0e; button (or the down arrow key) to step forward one operation
+at a time.</p>
+<p>The &#x25c0;&#xfe0e; button (or the up arrow key) reverses execution one
+step at a time.</p>
+<p>The &#x25c0;&#xfe0e;&#x25c0;&#xfe0e; button rewinds execution
+to the beginning, clearing the stack.</p>
+<p>The “Location” and “Value” buttons at the top of the expression pane
+let you select the required result kind of the expression.</p>
+<p>The “Impl. push” toggle adds or removes the implicit
+<code>DW_OP_push_object_location</code> operation that is expected for
+certain DWARF attributes (e.g., <code>DW_AT_data_member_location</code> or
+<code>DW_AT_data_location</code>).</p>
+<h2>DWARF operations</h2>
+<p>You do not need to type the <code>DW_OP_</code> prefix.</p>
+<p>Supported operations:</p>
+<ul>
+<li><code>dup</code></li>
+<li><code>drop</code></li>
+<li><code>pick</code></li>
+<li><code>over</code></li>
+<li><code>swap</code></li>
+<li><code>rot</code></li>
+<li><code>nop</code></li>
+<li><code>lit&lt;n&gt;</code> (<em>or</em> <code>lit</code> <em>VAL</em>)</li>
+<li><code>const*</code> <em>VAL</em></li>
+<li><code>abs</code></li>
+<li><code>neg</code></li>
+<li><code>not</code></li>
+<li><code>plus_uconst</code> <em>B</em></li>
+<li><code>plus</code> (<em>or</em> +)</li>
+<li><code>minus</code> (<em>or</em> &minus;)</li>
+<li><code>mul</code> (<em>or</em> *)</li>
+<li><code>div</code> (<em>or</em> /)</li>
+<li><code>mod_trunc</code></li>
+<li><code>mod_floor</code> (<em>or</em> %)</li>
+<li><code>and</code> (<em>or</em> &amp;)</li>
+<li><code>or</code> (<em>or</em> |)</li>
+<li><code>shl</code></li>
+<li><code>shr</code></li>
+<li><code>shra</code></li>
+<li><code>xor</code></li>
+<li><code>convert</code> <em>TYPE</em></li>
+<li><code>undefined</code> (<em>or</em> <code>undef</code>)</li>
+<li><code>reg</code><em>N</em> (<em>or</em> <code>reg</code> <em>N</em>)</li>
+<li><code>regx</code> <em>N</em></li>
+<li><code>addr</code> <em>ADDR</em></li>
+<li><code>mem</code></li>
+<li><code>fbreg</code> <em>OFFSET</em></li>
+<li><code>breg*</code> <em>OFFSET</em></li>
+<li><code>bregx</code> <em>REG</em> <em>OFFSET</em></li>
+<li><code>aspace_bregx</code> <em>REG</em> <em>OFFSET</em></li>
+<li><code>implicit_value</code> <em>VAL</em></li>
+<li><code>stack_value</code></li>
+<li><code>implicit_pointer</code> <em>REF</em> <em>OFFSET</em></li>
+<li><code>composite</code></li>
+<li><code>piece</code> <em>SIZE</em></li>
+<li><code>bit_piece</code> <em>SIZE</em> <em>OFFSET</em></li>
+<li><code>offset</code></li>
+<li><code>bit_offset</code></li>
+<li><code>deref</code></li>
+<li><code>deref_size</code> <em>SIZE</em></li>
+<li><code>deref_type</code> <em>SIZE</em> <em>TYPE</em></li>
+<li><code>aspace_deref</code></li>
+<li><code>aspace_deref_size</code> <em>SIZE</em></li>
+<li><code>aspace_deref_type</code> <em>SIZE</em> <em>TYPE</em></li>
+<li><code>regval_bits</code> <em>NBITS</em></li>
+<li><code>push_object_location</code></li>
+<li><code>form_tls_location</code></li>
+<li><code>push_lane</code></li>
+<li><code>le</code> (<em>or</em> &lt;=)</li>
+<li><code>ge</code> (<em>or</em> &gt;=)</li>
+<li><code>eq</code> (<em>or</em> =)</li>
+<li><code>lt</code> (<em>or</em> &lt;)</li>
+<li><code>gt</code> (<em>or</em> &gt;)</li>
+<li><code>ne</code> (<em>or</em> !=)</li>
+<li><code>skip</code> <em>LABEL</em></li>
+<li><code>bra</code> <em>LABEL</em></li>
+</ul>
+<p>Unimplemented and unsupported operations:</p>
+<ul>
+<li><code>constx</code> <em>INDEX</em></li>
+<li><code>addrx</code> <em>INDEX</em></li>
+<li><code>reinterpret</code> <em>TYPE</em></li>
+<li><code>regval_type</code> <em>REG</em> <em>TYPE</em></li>
+<li><code>call_frame_cfa</code></li>
+<li><code>call*</code> <em>REF</em></li>
+<li><code>entry_value</code> <em>EXPR</em></li>
+</ul>
+<p>Literals and constants can be entered alone without the “lit” opcode.
+All literal and constant operations simply push a value on the stack
+without regard to sign.</p>
+<p>For <code>const_type</code>, <code>convert</code>, <code>deref_type</code>, and <code>aspace_deref_type</code>,
+the type may be “int” or “float”.</p>
+<p>For <code>implicit_pointer</code>, the <em>OFFSET</em> parameter must be 0.</p>
+<p>For <code>bit_piece</code>, the <em>OFFSET</em> parameter must be 0.</p>
+<p>For <code>regval_bits</code>, register numbers 0–31 map to “r0”–“r31”,
+register numbers 32–63 map to “f0”–“f31”,
+and register numbers 64–95 map to “v0”–“v31”.</p>
+<h2>Evaluation context</h2>
+<p>The context includes two memory address spaces: 0 (the default) and 1.
+Addresses within each address space can range from 0 to 0x7ffffff.</p>
+<p>Registers can have arbitrary names.
+If a register name begins with “f”, it is a floating-point register (64 bits);
+if the name begins with “v”, it is a vector register (8 &times; 32 bits);
+otherwise, it is a general register (32 bits).</p>
+<p>The thread pointer has the (arbitrary) address 0x7000 in address space 0.
+TLS locations are formed by adding the TLS offset to the thread pointer.</p>
+<p>The current frame base has the (arbitrary) address 0x8000 in address space 0.</p>
+<p>This simulator currently supports only big-endian byte order.</p>
+<h2>Experimental extensions</h2>
+<p>The following experimental operations are supported:</p>
+<ul>
+<li><code>form_implicit_pointer</code></li>
+<li><code>overlay</code></li>
+<li><code>bit_overlay</code></li>
+<li><code>fetch_ptr</code></li>
+<li><code>deref_bits</code> <em>SIZE</em></li>
+</ul>
+<p>The <code>form_implicit_pointer</code> operation pops a location <em>LOC</em> from the stack
+and pushes a new implicit pointer location that refers to <em>LOC</em>.</p>
+<p>The overlay operations implement the proposal in Issue <a href="https://dwarfstd.org/issues/251120.1.html">251120.1</a>.</p>
+<p>The <code>deref</code> operation pushes a location,
+and <code>fetch_ptr</code> is accepted as an alias.
+When the location being dereferenced is a memory, register,
+or implicit value location, the fetched bytes are treated
+as a pointer to the default address space in memory.
+When the location is an implicit pointer location,
+the location referenced by the implicit pointer is pushed.</p>
+<p>The <code>deref_bits</code> operation works like <code>deref_size</code>,
+with the <em>SIZE</em> operand in bits.</p>
+<p>The <code>plus</code> operation accepts <em>LOC + OFFSET</em>, and is equivalent to <code>offset</code>.
+The <code>minus</code> operation accepts <em>LOC &minus; OFFSET</em>.</p>
+<p>For expressions for the <code>DW_AT_allocated</code> attribute,
+which typically test a dereferenced pointer against <code>NULL</code>,
+the <code>eq</code> and <code>ne</code> operations accept <em>LOC op 0</em>.
+A location tests as equal to 0 when it refers
+to the default address space with an offset of 0,
+or when it refers to an undefined location.
+Implicit pointer locations test as not equal to 0.</p>
+<p>This simulator implements either of two composite models.
+The “Pieces model” button at the top of the stack pane
+selects the pieces model, as used for DWARF 5 composites and
+extended by the overlay proposal in Issue <a href="https://dwarfstd.org/issues/251120.1.html">251120.1</a>.
+The “Mappings model” button selects the mappings model
+as described in Issue <a href="https://dwarfstd.org/issues/260422.1.html">260422.1</a>.</p>
+<h2>Extended operations for the simulator</h2>
+<p>The following operations are provided to simulate typical
+consumer (debugger) operations:</p>
+<ul>
+<li><code>store</code> <em>SIZE</em></li>
+<li><code>end</code></li>
+</ul>
+<p>The <code>store</code> operation pops two items from the stack: a VALUE
+and a LOCATION. It then stores the value at the location,
+emulating the action of a debugger writing to the process
+context. This operation can be used to store to memory
+or a register.</p>
+<p>The <code>end</code> operation checks the top-of-stack item against
+the required result kind (“location” or “value”), converting
+if necessary and if possible.
+In the “mappings” composite model, the <code>end</code> operation
+also will establish a default mapping if the result is
+a simple location.</p>
